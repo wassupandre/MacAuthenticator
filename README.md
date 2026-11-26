@@ -1,14 +1,14 @@
-# MacAuthenticator
+# macAuthenticator
 
 Autenticador 2FA minimalista e nativo para a barra de menus do macOS, escrito em **Swift puro em um único arquivo** e sem nenhuma dependência externa.
 
-![Interface do MacAuthenticator na barra de menus do macOS](sample.webp)
+![Interface do macAuthenticator na barra de menus do macOS](docs/screenshot.png)
 
 ## Sobre o Projeto
 
-O **MacAuthenticator** nasceu como um projeto prático entre colegas de trabalho para incentivar a programação e explorar o que é possível construir no macOS usando apenas os frameworks nativos da Apple (`AppKit`, `CryptoKit`, `CoreImage` e `Security`), sem bibliotecas de terceiros, gerenciadores de pacotes ou servidores em segundo plano.
+O **macAuthenticator** nasceu como um projeto prático entre colegas de trabalho para incentivar a programação e explorar o que é possível construir no macOS usando apenas os frameworks nativos da Apple (`AppKit`, `CryptoKit`, `CoreImage`, `Security`, `ServiceManagement` e `Carbon`), sem bibliotecas de terceiros, gerenciadores de pacotes ou servidores em segundo plano.
 
-Todo o código-fonte vive em um único arquivo (`MacAuthenticator.swift`) fácil de ler, auditar e compilar direto pelo terminal.
+Todo o código-fonte vive em um único arquivo (`macAuthenticator.swift`) fácil de ler, auditar e compilar direto pelo terminal.
 
 ---
 
@@ -22,17 +22,25 @@ Todo o código-fonte vive em um único arquivo (`MacAuthenticator.swift`) fácil
 * **Importação Flexível de QR Codes:**
   * Lê imagens diretamente do disco usando `CoreImage` (`CIDetector`).
   * Suporta URIs individuais (`otpauth://...`) e **exportação em lote do Google Authenticator** (`otpauth-migration://...`) por meio de um parser Protobuf implementado do zero.
+* **Organização e Gerenciamento de Contas:**
+  * **Reordenação por Drag and Drop:** arraste qualquer item da lista para reorganizar a ordem dos códigos de forma fluida e persistente.
+  * **Arquivo de Removidos:** clique no ícone `-` à esquerda de qualquer conta para ocultá-la da tela principal sem perder a chave; acesse **Removidos** no menu de clique direito para restaurar ou excluir permanentemente.
+* **Atalho Global Personalizável:**
+  * Configure qualquer combinação de teclas (ex: `⌥⌘A`) pelo menu **Configurar atalho…** para abrir ou fechar o popover rapidamente de qualquer aplicativo, sem precisar conceder permissões de Acessibilidade.
+* **Multi-idiomas Automático:**
+  * Detecta automaticamente o idioma configurado no macOS (`Locale.preferredLanguages`), com traduções nativas para **Português**, **Inglês**, **Espanhol**, **Francês**, **Alemão**, **Italiano**, **Japonês** e **Chinês Simplificado**.
 * **Experiência Nativa na Barra de Menus:**
-  * **Clique esquerdo:** abre o popover com os códigos ativos e destaque em vermelho nos últimos 5 segundos antes da renovação.
+  * Ícone vetorial customizado (*Template Image*) que se adapta automaticamente ao **Light Mode** e **Dark Mode** do macOS.
+  * **Clique esquerdo:** abre o popover limpo com os códigos ativos e destaque em vermelho nos últimos 5 segundos antes da renovação.
   * **Clique no código:** copia o token para a área de transferência com feedback visual (`Copiado!`).
-  * **Clique direito (ou `Ctrl + Clique`):** abre o menu contextual com atalho para importar QR Codes ou encerrar o aplicativo (`Sair do MacAuthenticator`).
+  * **Clique direito (ou `Ctrl + Clique`):** abre o menu contextual com **Importar QR code…**, **Removidos**, **Configurar atalho…**, **Início automático** (integrado aos *Itens de Início* do macOS com indicador `✓`) e **Sair do macAuthenticator** (`⌘Q`).
 
 ---
 
 ## Arquitetura de Segurança
 
 * **100% Offline:** O aplicativo não possui permissões, sockets ou código de rede. Nenhum dado sai da máquina.
-* **Armazenamento no macOS Keychain:** Todas as chaves secretas são criptografadas e gerenciadas pelo sistema operacional via `Security.framework` (`SecItemAdd` / `SecItemUpdate`), configuradas com `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` (acessíveis apenas com o Mac desbloqueado e não sincronizáveis/exportáveis).
+* **Armazenamento no macOS Keychain:** Todas as chaves secretas (ativas e removidas) são criptografadas e gerenciadas pelo sistema operacional via `Security.framework` (`SecItemAdd` / `SecItemUpdate`), configuradas com `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` (acessíveis apenas com o Mac desbloqueado e não sincronizáveis/exportáveis).
 * **Proteção da Área de Transferência:** Ao copiar um token, o app anexa os marcadores `org.nspasteboard.TransientType` e `org.nspasteboard.ConcealedType` para impedir que gerenciadores de histórico (como Raycast, Alfred ou Maccy) registrem o código, além de limpar o clipboard automaticamente após **30 segundos**.
 * **Bloqueio de Captura de Tela:** A janela do popover utiliza `sharingType = .none`, tornando os códigos invisíveis durante compartilhamentos de tela ou gravações.
 
@@ -49,31 +57,31 @@ xcode-select --install
 ### Compilar e rodar pelo terminal
 
 ```bash
-git clone [https://github.com/seu-usuario/MacAuthenticator.git](https://github.com/seu-usuario/MacAuthenticator.git)
-cd MacAuthenticator
-swiftc MacAuthenticator.swift -o MacAuthenticator
-./MacAuthenticator
+git clone https://github.com/seu-usuario/macAuthenticator.git
+cd macAuthenticator
+swiftc macAuthenticator.swift -o macAuthenticator
+./macAuthenticator
 ```
 
-### (Opcional) Empacotar como um `.app` nativo do macOS
+### Empacotar como um `.app` nativo do macOS (Recomendado)
 
-Para executá-lo com duplo clique sem manter uma janela de terminal aberta e sem aparecer no Dock:
+Para executá-lo com duplo clique sem manter uma janela de terminal aberta, sem aparecer no Dock e com suporte completo à opção **Início automático**:
 
 ```bash
-mkdir -p MacAuthenticator.app/Contents/MacOS
-swiftc MacAuthenticator.swift -o MacAuthenticator.app/Contents/MacOS/MacAuthenticator
+mkdir -p macAuthenticator.app/Contents/MacOS
+swiftc macAuthenticator.swift -o macAuthenticator.app/Contents/MacOS/macAuthenticator
 
-cat << 'EOF' > MacAuthenticator.app/Contents/Info.plist
+cat << 'EOF' > macAuthenticator.app/Contents/Info.plist
 <?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "[http://www.apple.com/DTDs/PropertyList-1.0.dtd](http://www.apple.com/DTDs/PropertyList-1.0.dtd)">
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key>
-    <string>MacAuthenticator</string>
+    <string>macAuthenticator</string>
     <key>CFBundleIdentifier</key>
     <string>com.macauthenticator.2fa</string>
     <key>CFBundleName</key>
-    <string>MacAuthenticator</string>
+    <string>macAuthenticator</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>LSUIElement</key>
@@ -82,28 +90,51 @@ cat << 'EOF' > MacAuthenticator.app/Contents/Info.plist
 </plist>
 EOF
 
-open MacAuthenticator.app
+open macAuthenticator.app
 ```
 
 ---
 
 ## Como Usar
 
-1. Execute o `MacAuthenticator` e clique no ícone de **cadeado** na barra de menus superior do macOS.
-2. Clique em **Importar QR code…** e selecione uma imagem (PNG, JPG, captura de tela, etc.) contendo o QR Code 2FA do serviço desejado.
-3. Clique sobre qualquer código exibido para copiá-lo automaticamente.
-4. Para fechar o aplicativo, clique com o **botão direito** no ícone da barra de menus e selecione **Sair do MacAuthenticator**.
+1. Execute o `macAuthenticator` e clique com o **botão direito** no ícone da barra de menus superior do macOS.
+2. Selecione **Importar QR code…** e escolha uma imagem (PNG, JPG, captura de tela, etc.) contendo o QR Code 2FA do serviço desejado.
+3. Clique com o **botão esquerdo** no ícone (ou use o atalho global configurado) para visualizar seus códigos e clique sobre qualquer número para copiá-lo automaticamente.
+4. Arraste os itens para reordená-los ou clique no ícone `-` à esquerda do nome para movê-los para **Removidos**.
+
+### Testando outros idiomas via terminal
+
+Você pode testar qualquer um dos idiomas suportados sem alterar o idioma global do seu Mac:
+
+```bash
+./macAuthenticator -AppleLanguages "(en)"   # Inglês
+./macAuthenticator -AppleLanguages "(es)"   # Espanhol
+./macAuthenticator -AppleLanguages "(ja)"   # Japonês
+```
 
 ---
 
 ## Guia de Leitura do Código
 
-O arquivo `MacAuthenticator.swift` está dividido em 5 blocos principais para facilitar o estudo em grupo:
+O arquivo `macAuthenticator.swift` está dividido em 7 blocos principais para facilitar o estudo em grupo:
 
 | Seção | O que faz | Conceitos envolvidos |
 | :--- | :--- | :--- |
-| `MARK: - Modelo` | Define `OTPEntry`, `OTPType` e `OTPAlgorithm`. | `Codable`, `Enums` com valores associados e raw values. |
+| `MARK: - Localização (Multi-idiomas)` | Detecta o idioma do macOS e traduz toda a interface. | `Locale.preferredLanguages`, dicionários tipados por `enum`. |
+| `MARK: - Atalho Global (Carbon HotKey)` | Registra atalhos globais do sistema e captura teclas na UI. | `Carbon` (`RegisterEventHotKey`, `UCKeyTranslate`) e `UserDefaults`. |
+| `MARK: - Modelo` | Define `OTPEntry`, `VaultData`, `OTPType` e `OTPAlgorithm`. | `Codable`, `Enums` com raw values. |
 | `MARK: - Lógica OTP` | Implementa Base32, Hex, HMAC e Dynamic Truncation. | Manipulação de bits (*bitwise*), Big-Endian e `CryptoKit`. |
 | `MARK: - Importação de QR code` | Lê imagens e interpreta URIs e payloads do Google Auth. | `CoreImage` (`CIDetector`), `URLComponents` e decodificação binária de Protobuf (`Varint`). |
-| `MARK: - Armazenamento Seguro` | Salva, atualiza e carrega contas no Keychain. | `Security.framework` (`CFDictionary`, `SecItem*`). |
-| `MARK: - Interface` | Constrói o ícone da barra de menus, popover e menu contextual. | `AppKit` (`NSStatusItem`, `NSPopover`, `NSStackView`, `NSPasteboard`). |
+| `MARK: - Armazenamento Seguro` | Salva, atualiza e migra contas ativas e removidas no Keychain. | `Security.framework` (`CFDictionary`, `SecItem*`). |
+| `MARK: - Interface` | Constrói o ícone vetorial, popover, drag & drop e menu contextual. | `AppKit` (`NSBezierPath`, `NSStatusItem`, `NSPopover`, `SMAppService`). |
+
+---
+
+## Ideias de Evolução (Desafios para o Time)
+
+Quer praticar contribuindo com o projeto? Algumas ideias para implementar:
+
+* [ ] Capturar QR Codes diretamente da tela sem precisar salvar um arquivo de imagem antes (`ScreenCaptureKit`).
+* [ ] Adicionar barra de progresso circular mostrando o tempo restante de cada token.
+* [ ] Adicionar campo de busca rápida quando houver muitas contas cadastradas.
+* [ ] Criar script automatizado para gerar um instalador `.dmg` com ícone `.icns` personalizado.

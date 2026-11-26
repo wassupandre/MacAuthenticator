@@ -1,8 +1,764 @@
 import Cocoa
+import Carbon
 import CryptoKit
 import CoreImage
 import Security
+import ServiceManagement
 import UniformTypeIdentifiers
+
+// MARK: - Localização (Multi-idiomas)
+
+enum L10n {
+    enum Lang: String {
+        case en, pt, es, fr, de, it, ja, zh
+    }
+
+    // Detecta o idioma mais prioritário configurado no macOS (Ajustes do Sistema > Idioma e Região)
+    static let current: Lang = {
+        for identifier in Locale.preferredLanguages {
+            let code = identifier.lowercased()
+            if code.hasPrefix("pt") { return .pt }
+            if code.hasPrefix("en") { return .en }
+            if code.hasPrefix("es") { return .es }
+            if code.hasPrefix("fr") { return .fr }
+            if code.hasPrefix("de") { return .de }
+            if code.hasPrefix("it") { return .it }
+            if code.hasPrefix("ja") { return .ja }
+            if code.hasPrefix("zh") { return .zh }
+        }
+        return .en
+    }()
+
+    enum Key {
+        case unnamed
+        case dragToReorder
+        case moveToRemoved
+        case clickToCopy
+        case copied
+        case invalid
+        case noAccountsTitle
+        case noAccountsSubtitle
+        case removedHeader
+        case back
+        case noRemovedAccounts
+        case restore
+        case deleteForever
+        case importQRMenu
+        case removedMenu
+        case removedMenuCount
+        case configureShortcutMenu
+        case configureShortcutMenuValue
+        case shortcutWindowTitle
+        case shortcutPrompt
+        case shortcutPressKeys
+        case shortcutModifierRequired
+        case shortcutInUseError
+        case clearShortcut
+        case cancel
+        case ok
+        case autoStart
+        case quitApp
+        case selectQRTitle
+        case noQRDetected
+        case unsupportedQR
+        case alreadyRegistered
+        case keychainSaveError
+    }
+
+    static func tr(_ key: Key) -> String {
+        return translations[current]?[key] ?? translations[.en]![key]!
+    }
+
+    static func removedMenuTitle(count: Int) -> String {
+        if count == 0 { return tr(.removedMenu) }
+        return String(format: tr(.removedMenuCount), count)
+    }
+
+    static func shortcutMenuTitle(_ display: String?) -> String {
+        guard let display = display, !display.isEmpty else {
+            return tr(.configureShortcutMenu)
+        }
+        return String(format: tr(.configureShortcutMenuValue), display)
+    }
+
+    private static let translations: [Lang: [Key: String]] = [
+        .en: [
+            .unnamed: "Unnamed",
+            .dragToReorder: "Drag to reorder",
+            .moveToRemoved: "Move to Removed",
+            .clickToCopy: "Click to copy",
+            .copied: "Copied!",
+            .invalid: "INVALID",
+            .noAccountsTitle: "No accounts registered",
+            .noAccountsSubtitle: "Right-click the menu bar icon to import",
+            .removedHeader: "Removed",
+            .back: "‹ Back",
+            .noRemovedAccounts: "No removed accounts",
+            .restore: "Restore",
+            .deleteForever: "Delete permanently",
+            .importQRMenu: "Import QR code…",
+            .removedMenu: "Removed",
+            .removedMenuCount: "Removed (%d)",
+            .configureShortcutMenu: "Configure shortcut…",
+            .configureShortcutMenuValue: "Configure shortcut (%@)…",
+            .shortcutWindowTitle: "Configure Shortcut",
+            .shortcutPrompt: "Press the desired key combination to open macAuthenticator:",
+            .shortcutPressKeys: "Waiting for keys…",
+            .shortcutModifierRequired: "Use at least one modifier key (⌘, ⌥, ⌃ or ⇧).",
+            .shortcutInUseError: "This shortcut is already reserved by the system or another app.",
+            .clearShortcut: "Clear",
+            .cancel: "Cancel",
+            .ok: "OK",
+            .autoStart: "Launch at login",
+            .quitApp: "Quit macAuthenticator",
+            .selectQRTitle: "Select the QR code image",
+            .noQRDetected: "No QR code was detected in the image.",
+            .unsupportedQR: "The QR code does not contain supported 2FA accounts.",
+            .alreadyRegistered: "These accounts are already registered (also check Removed).",
+            .keychainSaveError: "Could not save accounts to the macOS Keychain."
+        ],
+        .pt: [
+            .unnamed: "Sem nome",
+            .dragToReorder: "Arraste para reordenar",
+            .moveToRemoved: "Mover para Removidos",
+            .clickToCopy: "Clique para copiar",
+            .copied: "Copiado!",
+            .invalid: "INVÁLIDO",
+            .noAccountsTitle: "Nenhuma conta cadastrada",
+            .noAccountsSubtitle: "Clique com o botão direito no ícone para importar",
+            .removedHeader: "Removidos",
+            .back: "‹ Voltar",
+            .noRemovedAccounts: "Nenhuma conta removida",
+            .restore: "Restaurar",
+            .deleteForever: "Excluir permanentemente",
+            .importQRMenu: "Importar QR code…",
+            .removedMenu: "Removidos",
+            .removedMenuCount: "Removidos (%d)",
+            .configureShortcutMenu: "Configurar atalho…",
+            .configureShortcutMenuValue: "Configurar atalho (%@)…",
+            .shortcutWindowTitle: "Configurar Atalho",
+            .shortcutPrompt: "Pressione a combinação de teclas desejada para abrir o macAuthenticator:",
+            .shortcutPressKeys: "Aguardando teclas…",
+            .shortcutModifierRequired: "Use pelo menos uma tecla modificadora (⌘, ⌥, ⌃ ou ⇧).",
+            .shortcutInUseError: "Este atalho já está reservado pelo sistema ou outro aplicativo.",
+            .clearShortcut: "Limpar",
+            .cancel: "Cancelar",
+            .ok: "OK",
+            .autoStart: "Início automático",
+            .quitApp: "Sair do macAuthenticator",
+            .selectQRTitle: "Selecione a imagem do QR code",
+            .noQRDetected: "Nenhum QR code foi detectado na imagem.",
+            .unsupportedQR: "O QR code não contém contas 2FA suportadas.",
+            .alreadyRegistered: "Essas contas já estão cadastradas (verifique também em Removidos).",
+            .keychainSaveError: "Não foi possível salvar as contas no Keychain do macOS."
+        ],
+        .es: [
+            .unnamed: "Sin nombre",
+            .dragToReorder: "Arrastra para reordenar",
+            .moveToRemoved: "Mover a Eliminados",
+            .clickToCopy: "Haz clic para copiar",
+            .copied: "¡Copiado!",
+            .invalid: "INVÁLIDO",
+            .noAccountsTitle: "No hay cuentas registradas",
+            .noAccountsSubtitle: "Haz clic derecho en el ícono para importar",
+            .removedHeader: "Eliminados",
+            .back: "‹ Volver",
+            .noRemovedAccounts: "No hay cuentas eliminadas",
+            .restore: "Restaurar",
+            .deleteForever: "Eliminar permanentemente",
+            .importQRMenu: "Importar código QR…",
+            .removedMenu: "Eliminados",
+            .removedMenuCount: "Eliminados (%d)",
+            .configureShortcutMenu: "Configurar atajo…",
+            .configureShortcutMenuValue: "Configurar atajo (%@)…",
+            .shortcutWindowTitle: "Configurar Atajo",
+            .shortcutPrompt: "Presiona la combinación de teclas deseada para abrir macAuthenticator:",
+            .shortcutPressKeys: "Esperando teclas…",
+            .shortcutModifierRequired: "Usa al menos una tecla modificadora (⌘, ⌥, ⌃ o ⇧).",
+            .shortcutInUseError: "Este atajo ya está reservado por el sistema u otra aplicación.",
+            .clearShortcut: "Limpiar",
+            .cancel: "Cancelar",
+            .ok: "OK",
+            .autoStart: "Inicio automático",
+            .quitApp: "Salir de macAuthenticator",
+            .selectQRTitle: "Selecciona la imagen del código QR",
+            .noQRDetected: "No se detectó ningún código QR en la imagen.",
+            .unsupportedQR: "El código QR no contiene cuentas 2FA compatibles.",
+            .alreadyRegistered: "Estas cuentas ya están registradas (revisa también en Eliminados).",
+            .keychainSaveError: "No se pudieron guardar las cuentas en el Llavero de macOS."
+        ],
+        .fr: [
+            .unnamed: "Sans nom",
+            .dragToReorder: "Glisser pour réorganiser",
+            .moveToRemoved: "Déplacer vers Supprimés",
+            .clickToCopy: "Cliquer pour copier",
+            .copied: "Copié !",
+            .invalid: "INVALIDE",
+            .noAccountsTitle: "Aucun compte enregistré",
+            .noAccountsSubtitle: "Faites un clic droit sur l’icône pour importer",
+            .removedHeader: "Supprimés",
+            .back: "‹ Retour",
+            .noRemovedAccounts: "Aucun compte supprimé",
+            .restore: "Restaurer",
+            .deleteForever: "Supprimer définitivement",
+            .importQRMenu: "Importer un code QR…",
+            .removedMenu: "Supprimés",
+            .removedMenuCount: "Supprimés (%d)",
+            .configureShortcutMenu: "Configurer le raccourci…",
+            .configureShortcutMenuValue: "Configurer le raccourci (%@)…",
+            .shortcutWindowTitle: "Configurer le raccourci",
+            .shortcutPrompt: "Appuyez sur la combinaison de touches souhaitée pour ouvrir macAuthenticator :",
+            .shortcutPressKeys: "En attente des touches…",
+            .shortcutModifierRequired: "Utilisez au moins une touche de modification (⌘, ⌥, ⌃ ou ⇧).",
+            .shortcutInUseError: "Ce raccourci est déjà réservé par le système ou une autre application.",
+            .clearShortcut: "Effacer",
+            .cancel: "Annuler",
+            .ok: "OK",
+            .autoStart: "Lancement automatique",
+            .quitApp: "Quitter macAuthenticator",
+            .selectQRTitle: "Sélectionnez l’image du code QR",
+            .noQRDetected: "Aucun code QR n’a été détecté dans l’image.",
+            .unsupportedQR: "Le code QR ne contient pas de comptes 2FA pris en charge.",
+            .alreadyRegistered: "Ces comptes sont déjà enregistrés (vérifiez aussi Supprimés).",
+            .keychainSaveError: "Impossible d’enregistrer les comptes dans le Trousseau macOS."
+        ],
+        .de: [
+            .unnamed: "Unbenannt",
+            .dragToReorder: "Ziehen zum Neuordnen",
+            .moveToRemoved: "In Entfernt verschieben",
+            .clickToCopy: "Zum Kopieren klicken",
+            .copied: "Kopiert!",
+            .invalid: "UNGÜLTIG",
+            .noAccountsTitle: "Keine Konten registriert",
+            .noAccountsSubtitle: "Rechtsklick auf das Symbol zum Importieren",
+            .removedHeader: "Entfernt",
+            .back: "‹ Zurück",
+            .noRemovedAccounts: "Keine entfernten Konten",
+            .restore: "Wiederherstellen",
+            .deleteForever: "Endgültig löschen",
+            .importQRMenu: "QR-Code importieren…",
+            .removedMenu: "Entfernt",
+            .removedMenuCount: "Entfernt (%d)",
+            .configureShortcutMenu: "Kurzbefehl festlegen…",
+            .configureShortcutMenuValue: "Kurzbefehl festlegen (%@)…",
+            .shortcutWindowTitle: "Kurzbefehl festlegen",
+            .shortcutPrompt: "Drücken Sie die gewünschte Tastenkombination für macAuthenticator:",
+            .shortcutPressKeys: "Warte auf Tasten…",
+            .shortcutModifierRequired: "Verwenden Sie mindestens eine Sondertaste (⌘, ⌥, ⌃ oder ⇧).",
+            .shortcutInUseError: "Dieser Kurzbefehl ist bereits vom System oder einer anderen App belegt.",
+            .clearShortcut: "Löschen",
+            .cancel: "Abbrechen",
+            .ok: "OK",
+            .autoStart: "Autostart",
+            .quitApp: "macAuthenticator beenden",
+            .selectQRTitle: "QR-Code-Bild auswählen",
+            .noQRDetected: "Im Bild wurde kein QR-Code erkannt.",
+            .unsupportedQR: "Der QR-Code enthält keine unterstützten 2FA-Konten.",
+            .alreadyRegistered: "Diese Konten sind bereits registriert (prüfen Sie auch Entfernt).",
+            .keychainSaveError: "Konten konnten nicht im macOS-Schlüsselbund gespeichert werden."
+        ],
+        .it: [
+            .unnamed: "Senza nome",
+            .dragToReorder: "Trascina per riordinare",
+            .moveToRemoved: "Sposta in Rimossi",
+            .clickToCopy: "Fai clic per copiare",
+            .copied: "Copiato!",
+            .invalid: "NON VALIDO",
+            .noAccountsTitle: "Nessun account registrato",
+            .noAccountsSubtitle: "Fai clic destro sull'icona per importare",
+            .removedHeader: "Rimossi",
+            .back: "‹ Indietro",
+            .noRemovedAccounts: "Nessun account rimosso",
+            .restore: "Ripristina",
+            .deleteForever: "Elimina definitivamente",
+            .importQRMenu: "Importa codice QR…",
+            .removedMenu: "Rimossi",
+            .removedMenuCount: "Rimossi (%d)",
+            .configureShortcutMenu: "Configura scorciatoia…",
+            .configureShortcutMenuValue: "Configura scorciatoia (%@)…",
+            .shortcutWindowTitle: "Configura scorciatoia",
+            .shortcutPrompt: "Premi la combinazione di tasti desiderata per aprire macAuthenticator:",
+            .shortcutPressKeys: "In attesa dei tasti…",
+            .shortcutModifierRequired: "Usa almeno un tasto modificatore (⌘, ⌥, ⌃ o ⇧).",
+            .shortcutInUseError: "Questa scorciatoia è già riservata dal sistema o da un'altra app.",
+            .clearShortcut: "Cancella",
+            .cancel: "Annulla",
+            .ok: "OK",
+            .autoStart: "Avvio automatico",
+            .quitApp: "Esci da macAuthenticator",
+            .selectQRTitle: "Seleziona l'immagine del codice QR",
+            .noQRDetected: "Nessun codice QR rilevato nell'immagine.",
+            .unsupportedQR: "Il codice QR non contiene account 2FA supportati.",
+            .alreadyRegistered: "Questi account sono già registrati (controlla anche Rimossi).",
+            .keychainSaveError: "Impossibile salvare gli account nel Portachiavi di macOS."
+        ],
+        .ja: [
+            .unnamed: "名称未設定",
+            .dragToReorder: "ドラッグして並べ替え",
+            .moveToRemoved: "削除済みに移動",
+            .clickToCopy: "クリックしてコピー",
+            .copied: "コピーしました",
+            .invalid: "無効",
+            .noAccountsTitle: "登録されたアカウントがありません",
+            .noAccountsSubtitle: "アイコンを右クリックしてインポート",
+            .removedHeader: "削除済み",
+            .back: "‹ 戻る",
+            .noRemovedAccounts: "削除済みのアカウントはありません",
+            .restore: "復元",
+            .deleteForever: "完全に削除",
+            .importQRMenu: "QRコードを読み込む…",
+            .removedMenu: "削除済み",
+            .removedMenuCount: "削除済み (%d)",
+            .configureShortcutMenu: "ショートカットを設定…",
+            .configureShortcutMenuValue: "ショートカットを設定 (%@)…",
+            .shortcutWindowTitle: "ショートカットを設定",
+            .shortcutPrompt: "macAuthenticator を開くキーの組み合わせを押してください：",
+            .shortcutPressKeys: "キー入力を待機中…",
+            .shortcutModifierRequired: "修飾キー（⌘、⌥、⌃、⇧）を1つ以上含めてください。",
+            .shortcutInUseError: "このショートカットはシステムまたは他のアプリで使用されています。",
+            .clearShortcut: "クリア",
+            .cancel: "キャンセル",
+            .ok: "OK",
+            .autoStart: "ログイン時に開く",
+            .quitApp: "macAuthenticator を終了",
+            .selectQRTitle: "QRコード画像を選択",
+            .noQRDetected: "画像からQRコードが検出されませんでした。",
+            .unsupportedQR: "対応している2FAアカウントが含まれていません。",
+            .alreadyRegistered: "これらのアカウントは既に登録されています（削除済みも確認してください）。",
+            .keychainSaveError: "macOS キーチェーンにアカウントを保存できませんでした。"
+        ],
+        .zh: [
+            .unnamed: "未命名",
+            .dragToReorder: "拖动以重新排序",
+            .moveToRemoved: "移至已移除",
+            .clickToCopy: "点击复制",
+            .copied: "已复制！",
+            .invalid: "无效",
+            .noAccountsTitle: "暂无已注册账户",
+            .noAccountsSubtitle: "右键点击图标以导入二维码",
+            .removedHeader: "已移除",
+            .back: "‹ 返回",
+            .noRemovedAccounts: "暂无已移除账户",
+            .restore: "恢复",
+            .deleteForever: "永久删除",
+            .importQRMenu: "导入二维码…",
+            .removedMenu: "已移除",
+            .removedMenuCount: "已移除 (%d)",
+            .configureShortcutMenu: "设置快捷键…",
+            .configureShortcutMenuValue: "设置快捷键 (%@)…",
+            .shortcutWindowTitle: "设置快捷键",
+            .shortcutPrompt: "请按下用于打开 macAuthenticator 的组合键：",
+            .shortcutPressKeys: "等待按键…",
+            .shortcutModifierRequired: "请至少使用一个修饰键（⌘、⌥、⌃ 或 ⇧）。",
+            .shortcutInUseError: "此快捷键已被系统或其他应用占用。",
+            .clearShortcut: "清除",
+            .cancel: "取消",
+            .ok: "OK",
+            .autoStart: "开机自动启动",
+            .quitApp: "退出 macAuthenticator",
+            .selectQRTitle: "选择二维码图片",
+            .noQRDetected: "未在图片中检测到二维码。",
+            .unsupportedQR: "该二维码不包含受支持的 2FA 账户。",
+            .alreadyRegistered: "这些账户已注册（请同时检查“已移除”列表）。",
+            .keychainSaveError: "无法将账户保存到 macOS 钥匙串。"
+        ]
+    ]
+}
+
+// MARK: - Atalho Global (Carbon HotKey)
+
+struct ShortcutConfig: Codable, Equatable {
+    var keyCode: UInt32
+    var carbonModifiers: UInt32
+    var displayString: String
+
+    static func carbonModifiers(from flags: NSEvent.ModifierFlags) -> UInt32 {
+        var mods: UInt32 = 0
+        if flags.contains(.command) { mods |= UInt32(cmdKey) }
+        if flags.contains(.option) { mods |= UInt32(optionKey) }
+        if flags.contains(.control) { mods |= UInt32(controlKey) }
+        if flags.contains(.shift) { mods |= UInt32(shiftKey) }
+        return mods
+    }
+
+    static func format(keyCode: UInt32, flags: NSEvent.ModifierFlags) -> String {
+        var result = ""
+        if flags.contains(.control) { result += "⌃" }
+        if flags.contains(.option) { result += "⌥" }
+        if flags.contains(.shift) { result += "⇧" }
+        if flags.contains(.command) { result += "⌘" }
+        result += keyName(for: keyCode)
+        return result
+    }
+
+    static func keyName(for keyCode: UInt32) -> String {
+        let specialKeys: [UInt32: String] = [
+            36: "↩", 48: "⇥", 49: "Space", 51: "⌫", 53: "⎋",
+            117: "⌦", 123: "←", 124: "→", 125: "↓", 126: "↑",
+            122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6",
+            98: "F7", 100: "F8", 101: "F9", 109: "F10", 103: "F11", 111: "F12"
+        ]
+        if let special = specialKeys[keyCode] {
+            return special
+        }
+
+        // Traduz o keyCode físico usando o layout de teclado atual do macOS
+        if let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
+           let rawPtr = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) {
+            let layoutData = unsafeBitCast(rawPtr, to: CFData.self)
+            let layoutPtr = unsafeBitCast(CFDataGetBytePtr(layoutData), to: UnsafePointer<UCKeyboardLayout>.self)
+            var deadKeyState: UInt32 = 0
+            var chars = [UniChar](repeating: 0, count: 4)
+            var actualLength = 0
+
+            let status = UCKeyTranslate(
+                layoutPtr,
+                UInt16(keyCode),
+                UInt16(kUCKeyActionDisplay),
+                0,
+                UInt32(LMGetKbdType()),
+                OptionBits(kUCKeyTranslateNoDeadKeysBit),
+                &deadKeyState,
+                chars.count,
+                &actualLength,
+                &chars
+            )
+            if status == noErr && actualLength > 0 {
+                return String(utf16CodeUnits: chars, count: actualLength).uppercased()
+            }
+        }
+        return "Key(\(keyCode))"
+    }
+}
+
+final class GlobalHotKeyManager {
+    static let shared = GlobalHotKeyManager()
+
+    private let defaultsKey = "com.macauthenticator.globalShortcut"
+    private let signature: OSType = 0x4D414341 // 'MACA'
+    private var hotKeyRef: EventHotKeyRef?
+    private var eventHandlerRef: EventHandlerRef?
+    var onTrigger: (() -> Void)?
+
+    private(set) var currentShortcut: ShortcutConfig?
+
+    private init() {
+        installEventHandler()
+        if let data = UserDefaults.standard.data(forKey: defaultsKey),
+           let saved = try? JSONDecoder().decode(ShortcutConfig.self, from: data) {
+            _ = apply(saved, persist: false)
+        }
+    }
+
+    private func installEventHandler() {
+        var eventSpec = EventTypeSpec(
+            eventClass: OSType(kEventClassKeyboard),
+            eventKind: UInt32(kEventHotKeyPressed)
+        )
+
+        InstallEventHandler(
+            GetApplicationEventTarget(),
+            { _, _, _ -> OSStatus in
+                DispatchQueue.main.async {
+                    GlobalHotKeyManager.shared.onTrigger?()
+                }
+                return noErr
+            },
+            1,
+            &eventSpec,
+            nil,
+            &eventHandlerRef
+        )
+    }
+
+    @discardableResult
+    func apply(_ shortcut: ShortcutConfig?, persist: Bool = true) -> Bool {
+        // Libera temporariamente o atalho anterior para testar o novo
+        if let existing = hotKeyRef {
+            UnregisterEventHotKey(existing)
+            hotKeyRef = nil
+        }
+
+        guard let shortcut = shortcut else {
+            currentShortcut = nil
+            if persist {
+                UserDefaults.standard.removeObject(forKey: defaultsKey)
+            }
+            return true
+        }
+
+        let hotKeyID = EventHotKeyID(signature: signature, id: 1)
+        var newRef: EventHotKeyRef?
+        let status = RegisterEventHotKey(
+            shortcut.keyCode,
+            shortcut.carbonModifiers,
+            hotKeyID,
+            GetApplicationEventTarget(),
+            0,
+            &newRef
+        )
+
+        if status == noErr, let validRef = newRef {
+            hotKeyRef = validRef
+            currentShortcut = shortcut
+            if persist, let data = try? JSONEncoder().encode(shortcut) {
+                UserDefaults.standard.set(data, forKey: defaultsKey)
+            }
+            return true
+        } else {
+            // Se falhar (atalho ocupado pelo sistema), restaura o anterior se houver
+            if let previous = currentShortcut {
+                var restoreRef: EventHotKeyRef?
+                if RegisterEventHotKey(
+                    previous.keyCode,
+                    previous.carbonModifiers,
+                    hotKeyID,
+                    GetApplicationEventTarget(),
+                    0,
+                    &restoreRef
+                ) == noErr {
+                    hotKeyRef = restoreRef
+                }
+            }
+            return false
+        }
+    }
+
+    func suspend() {
+        if let existing = hotKeyRef {
+            UnregisterEventHotKey(existing)
+            hotKeyRef = nil
+        }
+    }
+
+    func resume() {
+        if hotKeyRef == nil, let shortcut = currentShortcut {
+            let hotKeyID = EventHotKeyID(signature: signature, id: 1)
+            var ref: EventHotKeyRef?
+            if RegisterEventHotKey(
+                shortcut.keyCode,
+                shortcut.carbonModifiers,
+                hotKeyID,
+                GetApplicationEventTarget(),
+                0,
+                &ref
+            ) == noErr {
+                hotKeyRef = ref
+            }
+        }
+    }
+}
+
+// Campo visual que escuta a combinação de teclas digitada pelo usuário
+final class ShortcutRecorderField: NSView {
+    var capturedShortcut: ShortcutConfig? {
+        didSet { updateDisplay() }
+    }
+    var onShortcutChanged: ((ShortcutConfig?) -> Void)?
+    var onValidationMessage: ((String?) -> Void)?
+
+    private let label = NSTextField(labelWithString: "")
+
+    override var acceptsFirstResponder: Bool { true }
+
+    init(initial: ShortcutConfig?) {
+        self.capturedShortcut = initial
+        super.init(frame: .zero)
+
+        wantsLayer = true
+        layer?.cornerRadius = 8
+        layer?.borderWidth = 1.5
+        layer?.borderColor = NSColor.controlAccentColor.cgColor
+        layer?.backgroundColor = NSColor.controlBackgroundColor.cgColor
+
+        translatesAutoresizingMaskIntoConstraints = false
+        widthAnchor.constraint(equalToConstant: 260).isActive = true
+        heightAnchor.constraint(equalToConstant: 38).isActive = true
+
+        label.translatesAutoresizingMaskIntoConstraints = false
+        label.alignment = .center
+        label.font = .monospacedSystemFont(ofSize: 15, weight: .semibold)
+        addSubview(label)
+
+        NSLayoutConstraint.activate([
+            label.centerXAnchor.constraint(equalTo: centerXAnchor),
+            label.centerYAnchor.constraint(equalTo: centerYAnchor),
+            label.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 12),
+            label.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -12)
+        ])
+
+        updateDisplay()
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) não implementado") }
+
+    private func updateDisplay() {
+        if let shortcut = capturedShortcut {
+            label.stringValue = shortcut.displayString
+            label.textColor = .labelColor
+        } else {
+            label.stringValue = L10n.tr(.shortcutPressKeys)
+            label.textColor = .secondaryLabelColor
+        }
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        window?.makeFirstResponder(self)
+    }
+
+    override func keyDown(with event: NSEvent) {
+        let relevantFlags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+
+        // Esc sozinho cancela a janela
+        if event.keyCode == 53 && relevantFlags.isEmpty {
+            window?.performClose(nil)
+            return
+        }
+
+        // Exige pelo menos uma tecla modificadora (Command, Option, Control ou Shift)
+        guard !relevantFlags.isEmpty else {
+            NSSound.beep()
+            onValidationMessage?(L10n.tr(.shortcutModifierRequired))
+            return
+        }
+
+        let carbonMods = ShortcutConfig.carbonModifiers(from: relevantFlags)
+        let display = ShortcutConfig.format(keyCode: UInt32(event.keyCode), flags: relevantFlags)
+        let config = ShortcutConfig(
+            keyCode: UInt32(event.keyCode),
+            carbonModifiers: carbonMods,
+            displayString: display
+        )
+
+        capturedShortcut = config
+        onValidationMessage?(nil)
+        onShortcutChanged?(config)
+    }
+}
+
+final class ShortcutWindowController: NSObject, NSWindowDelegate {
+    private var window: NSWindow?
+    private var recorder: ShortcutRecorderField?
+    private var statusLabel: NSTextField?
+    private var okButton: NSButton?
+    private var onSaved: (() -> Void)?
+
+    func show(onSaved: @escaping () -> Void) {
+        self.onSaved = onSaved
+
+        // Suspende o atalho atual enquanto a janela escuta para não disparar o popover durante a gravação
+        GlobalHotKeyManager.shared.suspend()
+
+        if let existing = window {
+            existing.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+
+        let win = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 340, height: 175),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        win.title = L10n.tr(.shortcutWindowTitle)
+        win.isReleasedWhenClosed = false
+        win.delegate = self
+
+        let prompt = NSTextField(wrappingLabelWithString: L10n.tr(.shortcutPrompt))
+        prompt.font = .systemFont(ofSize: 12)
+        prompt.alignment = .center
+        prompt.widthAnchor.constraint(equalToConstant: 290).isActive = true
+
+        let initial = GlobalHotKeyManager.shared.currentShortcut
+        let recorderField = ShortcutRecorderField(initial: initial)
+        self.recorder = recorderField
+
+        let feedback = NSTextField(labelWithString: "")
+        feedback.font = .systemFont(ofSize: 11)
+        feedback.textColor = .systemRed
+        feedback.alignment = .center
+        self.statusLabel = feedback
+
+        let clearBtn = NSButton(title: L10n.tr(.clearShortcut), target: self, action: #selector(clearPressed))
+        clearBtn.bezelStyle = .rounded
+
+        let cancelBtn = NSButton(title: L10n.tr(.cancel), target: self, action: #selector(cancelPressed))
+        cancelBtn.bezelStyle = .rounded
+
+        let saveBtn = NSButton(title: L10n.tr(.ok), target: self, action: #selector(okPressed))
+        saveBtn.bezelStyle = .rounded
+        saveBtn.keyEquivalent = "\r"
+        self.okButton = saveBtn
+
+        recorderField.onValidationMessage = { [weak feedback] message in
+            feedback?.stringValue = message ?? ""
+        }
+
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+
+        let buttonsRow = NSStackView(views: [clearBtn, spacer, cancelBtn, saveBtn])
+        buttonsRow.orientation = .horizontal
+        buttonsRow.alignment = .centerY
+        buttonsRow.spacing = 8
+        buttonsRow.widthAnchor.constraint(equalToConstant: 290).isActive = true
+
+        let mainStack = NSStackView(views: [prompt, recorderField, feedback, buttonsRow])
+        mainStack.translatesAutoresizingMaskIntoConstraints = false
+        mainStack.orientation = .vertical
+        mainStack.alignment = .centerX
+        mainStack.spacing = 10
+
+        let content = NSView()
+        content.addSubview(mainStack)
+        NSLayoutConstraint.activate([
+            mainStack.topAnchor.constraint(equalTo: content.topAnchor, constant: 18),
+            mainStack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
+            mainStack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
+            mainStack.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -16)
+        ])
+
+        win.contentView = content
+        win.center()
+        self.window = win
+
+        NSApp.activate(ignoringOtherApps: true)
+        win.makeKeyAndOrderFront(nil)
+        win.makeFirstResponder(recorderField)
+    }
+
+    @objc private func clearPressed() {
+        recorder?.capturedShortcut = nil
+        statusLabel?.stringValue = ""
+        if let rec = recorder {
+            window?.makeFirstResponder(rec)
+        }
+    }
+
+    @objc private func cancelPressed() {
+        GlobalHotKeyManager.shared.resume()
+        window?.close()
+        window = nil
+    }
+
+    @objc private func okPressed() {
+        let chosen = recorder?.capturedShortcut
+        if GlobalHotKeyManager.shared.apply(chosen) {
+            onSaved?()
+            window?.close()
+            window = nil
+        } else {
+            NSSound.beep()
+            statusLabel?.stringValue = L10n.tr(.shortcutInUseError)
+        }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        GlobalHotKeyManager.shared.resume()
+        window = nil
+    }
+}
 
 // MARK: - Modelo
 
@@ -31,12 +787,17 @@ struct OTPEntry: Codable {
     var counter: UInt64 = 0
 }
 
+// Estrutura unificada para salvar contas ativas e removidas no Keychain
+struct VaultData: Codable {
+    var active: [OTPEntry]
+    var removed: [OTPEntry]
+}
+
 // MARK: - Lógica OTP
 
 enum OTP {
     static let steamAlphabet = Array("23456789BCDFGHJKMNPQRTVWXY")
 
-    // Decodifica Base32 (RFC 4648), ignorando espaços, hífens, minúsculas e padding
     static func base32Decode(_ input: String) -> Data? {
         let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")
         var bits = 0
@@ -101,7 +862,6 @@ enum OTP {
         }
     }
 
-    // Truncamento dinâmico (RFC 4226) -> inteiro de 31 bits
     static func truncate(_ hash: [UInt8]) -> UInt32 {
         let offset = Int(hash[hash.count - 1] & 0x0F)
         return (UInt32(hash[offset] & 0x7F) << 24)
@@ -115,7 +875,6 @@ enum OTP {
         return Data(bytes: &be, count: 8)
     }
 
-    // Gera o código atual. Retorna nil se o secret ou parâmetros forem inválidos.
     static func generate(_ entry: OTPEntry, at date: Date = Date()) -> String? {
         guard (1...10).contains(entry.digits), entry.period > 0 else { return nil }
 
@@ -150,7 +909,6 @@ enum OTP {
         case .battle:
             return pad(number % 100_000_000, to: 8)
         default:
-            // Usa UInt64 para evitar integer overflow quando digits == 10 (10^10 > UInt32.max)
             var mod: UInt64 = 1
             for _ in 0..<entry.digits { mod *= 10 }
             let codeValue = UInt32(UInt64(number) % mod)
@@ -177,7 +935,6 @@ enum OTP {
 // MARK: - Importação de QR code
 
 enum QRImport {
-    // Lê todos os QR codes de um arquivo de imagem e devolve o texto de cada um
     static func readQRCodes(from url: URL) -> [String] {
         guard let image = CIImage(contentsOf: url) else { return [] }
         let detector = CIDetector(
@@ -189,7 +946,6 @@ enum QRImport {
         return features.compactMap { ($0 as? CIQRCodeFeature)?.messageString }
     }
 
-    // Aceita otpauth:// (uma conta) e otpauth-migration:// (exportação do Google Authenticator)
     static func parseAll(uri: String) -> [OTPEntry] {
         let text = uri.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.lowercased().hasPrefix("otpauth-migration://") {
@@ -199,7 +955,6 @@ enum QRImport {
         return []
     }
 
-    // Leitor mínimo de protobuf
     private struct ProtoReader {
         let bytes: [UInt8]
         var pos = 0
@@ -249,7 +1004,6 @@ enum QRImport {
         }
     }
 
-    // otpauth-migration://offline?data=BASE64(MigrationPayload)
     private static func parseMigration(uri: String) -> [OTPEntry] {
         guard let components = URLComponents(string: uri),
               var base64 = components.queryItems?.first(where: { $0.name == "data" })?.value else { return [] }
@@ -328,7 +1082,7 @@ enum QRImport {
         case 0, 1: algorithm = .sha1
         case 2: algorithm = .sha256
         case 3: algorithm = .sha512
-        default: return nil // MD5 não é suportado
+        default: return nil
         }
 
         let type: OTPType = (typeCode == 1) ? .hotp : .totp
@@ -340,7 +1094,7 @@ enum QRImport {
             account = String(name[name.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
             if issuer.isEmpty { issuer = prefix }
         }
-        if issuer.isEmpty { issuer = account.isEmpty ? "Sem nome" : account }
+        if issuer.isEmpty { issuer = account.isEmpty ? L10n.tr(.unnamed) : account }
 
         return OTPEntry(
             issuer: issuer,
@@ -354,7 +1108,6 @@ enum QRImport {
         )
     }
 
-    // Converte uma URI otpauth://totp/Issuer:conta?secret=...&issuer=... em OTPEntry
     static func parse(uri: String) -> OTPEntry? {
         guard let components = URLComponents(string: uri.trimmingCharacters(in: .whitespacesAndNewlines)),
               components.scheme?.lowercased() == "otpauth",
@@ -383,7 +1136,7 @@ enum QRImport {
             account = String(label[label.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
         }
         if let issuerParam = params["issuer"], !issuerParam.isEmpty { issuer = issuerParam }
-        if issuer.isEmpty { issuer = account.isEmpty ? "Sem nome" : account }
+        if issuer.isEmpty { issuer = account.isEmpty ? L10n.tr(.unnamed) : account }
 
         var algorithm = OTPAlgorithm.sha1
         switch params["algorithm"]?.uppercased() {
@@ -417,7 +1170,7 @@ enum Store {
     private static let service = "com.macauthenticator.2fa"
     private static let account = "entries"
 
-    static func load() -> [OTPEntry] {
+    static func load() -> VaultData {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -428,17 +1181,26 @@ enum Store {
 
         var item: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &item)
-        guard status == errSecSuccess,
-              let data = item as? Data,
-              let entries = try? JSONDecoder().decode([OTPEntry].self, from: data) else {
-            return []
+        guard status == errSecSuccess, let data = item as? Data else {
+            return VaultData(active: [], removed: [])
         }
-        return entries
+
+        if let vault = try? JSONDecoder().decode(VaultData.self, from: data) {
+            return vault
+        }
+
+        if let legacyEntries = try? JSONDecoder().decode([OTPEntry].self, from: data) {
+            let vault = VaultData(active: legacyEntries, removed: [])
+            save(vault)
+            return vault
+        }
+
+        return VaultData(active: [], removed: [])
     }
 
     @discardableResult
-    static func save(_ entries: [OTPEntry]) -> Bool {
-        guard let data = try? JSONEncoder().encode(entries) else { return false }
+    static func save(_ vault: VaultData) -> Bool {
+        guard let data = try? JSONEncoder().encode(vault) else { return false }
 
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -454,7 +1216,6 @@ enum Store {
         if status == errSecItemNotFound {
             var addQuery = query
             addQuery[kSecValueData as String] = data
-            // Protege o segredo para só ser acessível com o Mac desbloqueado e neste dispositivo
             addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
             return SecItemAdd(addQuery as CFDictionary, nil) == errSecSuccess
         }
@@ -465,22 +1226,57 @@ enum Store {
 // MARK: - Interface
 
 final class CodeRow: NSStackView {
-    static let rowWidth: CGFloat = 320
+    static let rowWidth: CGFloat = 350
+    static let rowHeight: CGFloat = 44
 
     let entry: OTPEntry
     let codeButton = NSButton()
+    private let removeButton = NSButton()
+    private let dragHandle = NSImageView()
+    private let showDragHandle: Bool
+    var onRemove: ((OTPEntry) -> Void)?
 
-    init(entry: OTPEntry) {
+    init(entry: OTPEntry, showDragHandle: Bool) {
         self.entry = entry
+        self.showDragHandle = showDragHandle
         super.init(frame: .zero)
+
+        wantsLayer = true
+        layer?.cornerRadius = 6
 
         orientation = .horizontal
         alignment = .centerY
         distribution = .fill
-        spacing = 12
+        spacing = 8
+        edgeInsets = NSEdgeInsets(top: 6, left: 10, bottom: 6, right: 10)
         widthAnchor.constraint(equalToConstant: CodeRow.rowWidth).isActive = true
+        heightAnchor.constraint(equalToConstant: CodeRow.rowHeight).isActive = true
 
-        // Retângulo 1: nome da conta, truncado com "..." se for grande
+        // Alça sutil de reordenação à esquerda
+        if showDragHandle {
+            let symbol = NSImage(systemSymbolName: "line.3.horizontal", accessibilityDescription: L10n.tr(.dragToReorder))
+            dragHandle.image = symbol
+            dragHandle.contentTintColor = .tertiaryLabelColor
+            dragHandle.toolTip = L10n.tr(.dragToReorder)
+            dragHandle.setContentHuggingPriority(.required, for: .horizontal)
+            dragHandle.setContentCompressionResistancePriority(.required, for: .horizontal)
+            dragHandle.widthAnchor.constraint(equalToConstant: 12).isActive = true
+            addArrangedSubview(dragHandle)
+        }
+
+        // Botão de remover/arquivar do lado esquerdo do nome
+        removeButton.isBordered = false
+        removeButton.image = NSImage(systemSymbolName: "minus.circle", accessibilityDescription: L10n.tr(.moveToRemoved))
+        removeButton.contentTintColor = .tertiaryLabelColor
+        removeButton.toolTip = L10n.tr(.moveToRemoved)
+        removeButton.target = self
+        removeButton.action = #selector(triggerRemove)
+        removeButton.setContentHuggingPriority(.required, for: .horizontal)
+        removeButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        removeButton.widthAnchor.constraint(equalToConstant: 16).isActive = true
+        addArrangedSubview(removeButton)
+
+        // Nome da conta, truncado com "..." se for grande
         let issuer = NSTextField(labelWithString: entry.issuer)
         issuer.font = .systemFont(ofSize: 13, weight: .semibold)
         issuer.lineBreakMode = .byTruncatingTail
@@ -503,15 +1299,15 @@ final class CodeRow: NSStackView {
         issuer.widthAnchor.constraint(lessThanOrEqualTo: info.widthAnchor).isActive = true
         account.widthAnchor.constraint(lessThanOrEqualTo: info.widthAnchor).isActive = true
 
-        // Retângulo 2: código fixo à direita
+        // Código alinhado à direita
         codeButton.isBordered = false
         codeButton.alignment = .right
-        codeButton.toolTip = "Clique para copiar"
+        codeButton.toolTip = L10n.tr(.clickToCopy)
         codeButton.target = self
         codeButton.action = #selector(copyCode)
         codeButton.setContentHuggingPriority(.required, for: .horizontal)
         codeButton.setContentCompressionResistancePriority(.required, for: .horizontal)
-        codeButton.widthAnchor.constraint(equalToConstant: 120).isActive = true
+        codeButton.widthAnchor.constraint(equalToConstant: 110).isActive = true
 
         addArrangedSubview(info)
         addArrangedSubview(codeButton)
@@ -520,7 +1316,23 @@ final class CodeRow: NSStackView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) não implementado") }
 
-    // 6 dígitos -> "123 456", 8 dígitos -> "1234 5678"
+    override func resetCursorRects() {
+        super.resetCursorRects()
+        if showDragHandle {
+            addCursorRect(dragHandle.frame, cursor: .openHand)
+        }
+    }
+
+    func setDraggingAppearance(_ dragging: Bool) {
+        if dragging {
+            layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.10).cgColor
+            alphaValue = 0.92
+        } else {
+            layer?.backgroundColor = NSColor.clear.cgColor
+            alphaValue = 1.0
+        }
+    }
+
     static func format(_ code: String) -> String {
         guard code.allSatisfy({ $0.isNumber }) else { return code }
         switch code.count {
@@ -538,9 +1350,9 @@ final class CodeRow: NSStackView {
 
         if Date() < copiedUntil {
             codeButton.attributedTitle = NSAttributedString(
-                string: "Copiado!",
+                string: L10n.tr(.copied),
                 attributes: [
-                    .font: NSFont.systemFont(ofSize: 18, weight: .medium),
+                    .font: NSFont.systemFont(ofSize: 16, weight: .medium),
                     .foregroundColor: NSColor.systemGreen,
                     .paragraphStyle: style
                 ]
@@ -548,7 +1360,7 @@ final class CodeRow: NSStackView {
             return
         }
 
-        let raw = OTP.generate(entry) ?? "INVÁLIDO"
+        let raw = OTP.generate(entry) ?? L10n.tr(.invalid)
         let expiring = (OTP.secondsRemaining(entry) ?? Int.max) <= 5
 
         codeButton.attributedTitle = NSAttributedString(
@@ -561,11 +1373,13 @@ final class CodeRow: NSStackView {
         )
     }
 
+    @objc func triggerRemove() {
+        onRemove?(entry)
+    }
+
     @objc func copyCode() {
         guard let code = OTP.generate(entry) else { return }
 
-        // Usa NSPasteboardItem com marcadores padrão para impedir que gerenciadores
-        // de histórico (Raycast, Alfred, Maccy, etc.) registrem o código 2FA
         let item = NSPasteboardItem()
         item.setString(code, forType: .string)
         item.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
@@ -575,8 +1389,6 @@ final class CodeRow: NSStackView {
         pasteboard.clearContents()
         pasteboard.writeObjects([item])
 
-        // Limpa automaticamente a área de transferência após 30 segundos
-        // se o usuário não tiver copiado outra coisa nesse intervalo
         let changeCount = pasteboard.changeCount
         DispatchQueue.main.asyncAfter(deadline: .now() + 30) {
             if NSPasteboard.general.changeCount == changeCount {
@@ -592,12 +1404,226 @@ final class CodeRow: NSStackView {
     }
 }
 
+// Container interativo que gerencia a reordenação suave via drag and drop
+final class CodeListView: NSView {
+    private static let rowSpacing: CGFloat = 6
+
+    private(set) var rows: [CodeRow]
+    private var topConstraints = [ObjectIdentifier: NSLayoutConstraint]()
+    var onReorder: (([OTPEntry]) -> Void)?
+    var onRemoveEntry: ((OTPEntry) -> Void)?
+
+    private var candidateRow: CodeRow?
+    private var draggedRow: CodeRow?
+    private var dragStartPoint: NSPoint = .zero
+    private var initialRowTop: CGFloat = 0
+    private var currentIndex: Int = 0
+    private var hasReordered = false
+
+    override var isFlipped: Bool { true }
+
+    init(entries: [OTPEntry]) {
+        let showHandle = entries.count > 1
+        self.rows = entries.map { CodeRow(entry: $0, showDragHandle: showHandle) }
+        super.init(frame: .zero)
+
+        translatesAutoresizingMaskIntoConstraints = false
+        widthAnchor.constraint(equalToConstant: CodeRow.rowWidth).isActive = true
+
+        let totalHeight = CGFloat(rows.count) * CodeRow.rowHeight
+            + CGFloat(max(0, rows.count - 1)) * CodeListView.rowSpacing
+        heightAnchor.constraint(equalToConstant: totalHeight).isActive = true
+
+        for (index, row) in rows.enumerated() {
+            row.onRemove = { [weak self] entry in
+                self?.onRemoveEntry?(entry)
+            }
+            row.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(row)
+
+            let top = row.topAnchor.constraint(equalTo: topAnchor, constant: yPosition(for: index))
+            NSLayoutConstraint.activate([
+                row.leadingAnchor.constraint(equalTo: leadingAnchor),
+                row.trailingAnchor.constraint(equalTo: trailingAnchor),
+                top
+            ])
+            topConstraints[ObjectIdentifier(row)] = top
+        }
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) não implementado") }
+
+    private func yPosition(for index: Int) -> CGFloat {
+        CGFloat(index) * (CodeRow.rowHeight + CodeListView.rowSpacing)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard rows.count > 1 else {
+            super.mouseDown(with: event)
+            return
+        }
+
+        let point = convert(event.locationInWindow, from: nil)
+        guard let index = rows.firstIndex(where: { $0.frame.contains(point) }) else {
+            super.mouseDown(with: event)
+            return
+        }
+
+        candidateRow = rows[index]
+        dragStartPoint = point
+        initialRowTop = yPosition(for: index)
+        currentIndex = index
+        hasReordered = false
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let candidate = candidateRow else {
+            super.mouseDragged(with: event)
+            return
+        }
+
+        let point = convert(event.locationInWindow, from: nil)
+        let deltaY = point.y - dragStartPoint.y
+
+        if draggedRow == nil {
+            guard abs(deltaY) > 4 else { return }
+            draggedRow = candidate
+            candidate.setDraggingAppearance(true)
+            addSubview(candidate, positioned: .above, relativeTo: nil)
+            NSCursor.closedHand.push()
+        }
+
+        guard let activeRow = draggedRow else { return }
+
+        let maxTop = yPosition(for: rows.count - 1)
+        let clampedTop = max(0, min(maxTop, initialRowTop + deltaY))
+        topConstraints[ObjectIdentifier(activeRow)]?.constant = clampedTop
+
+        let step = CodeRow.rowHeight + CodeListView.rowSpacing
+        let centerY = clampedTop + CodeRow.rowHeight / 2
+        let targetIndex = max(0, min(rows.count - 1, Int(centerY / step)))
+
+        if targetIndex != currentIndex {
+            rows.remove(at: currentIndex)
+            rows.insert(activeRow, at: targetIndex)
+            currentIndex = targetIndex
+            hasReordered = true
+
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.16
+                context.allowsImplicitAnimation = true
+                for (idx, row) in rows.enumerated() where row !== activeRow {
+                    topConstraints[ObjectIdentifier(row)]?.constant = yPosition(for: idx)
+                }
+                layoutSubtreeIfNeeded()
+            }
+        }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        if let activeRow = draggedRow {
+            NSCursor.pop()
+            activeRow.setDraggingAppearance(false)
+
+            let finalTop = yPosition(for: currentIndex)
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.16
+                context.allowsImplicitAnimation = true
+                topConstraints[ObjectIdentifier(activeRow)]?.constant = finalTop
+                layoutSubtreeIfNeeded()
+            }
+
+            if hasReordered {
+                onReorder?(rows.map { $0.entry })
+            }
+        }
+
+        candidateRow = nil
+        draggedRow = nil
+        hasReordered = false
+    }
+}
+
+// Linha da visualização de Removidos (permite restaurar ou excluir definitivamente)
+final class RemovedRow: NSStackView {
+    let entry: OTPEntry
+    var onRestore: ((OTPEntry) -> Void)?
+    var onDeleteForever: ((OTPEntry) -> Void)?
+
+    init(entry: OTPEntry) {
+        self.entry = entry
+        super.init(frame: .zero)
+
+        orientation = .horizontal
+        alignment = .centerY
+        distribution = .fill
+        spacing = 10
+        edgeInsets = NSEdgeInsets(top: 6, left: 10, bottom: 6, right: 10)
+        widthAnchor.constraint(equalToConstant: CodeRow.rowWidth).isActive = true
+
+        let issuer = NSTextField(labelWithString: entry.issuer)
+        issuer.font = .systemFont(ofSize: 13, weight: .semibold)
+        issuer.lineBreakMode = .byTruncatingTail
+        issuer.maximumNumberOfLines = 1
+        issuer.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        let account = NSTextField(labelWithString: entry.account)
+        account.font = .systemFont(ofSize: 11)
+        account.textColor = .secondaryLabelColor
+        account.lineBreakMode = .byTruncatingTail
+        account.maximumNumberOfLines = 1
+        account.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        let info = NSStackView(views: [issuer, account])
+        info.orientation = .vertical
+        info.alignment = .leading
+        info.spacing = 2
+        info.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        info.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        issuer.widthAnchor.constraint(lessThanOrEqualTo: info.widthAnchor).isActive = true
+        account.widthAnchor.constraint(lessThanOrEqualTo: info.widthAnchor).isActive = true
+
+        let restoreButton = NSButton(title: L10n.tr(.restore), target: self, action: #selector(triggerRestore))
+        restoreButton.bezelStyle = .rounded
+        restoreButton.controlSize = .small
+        restoreButton.setContentHuggingPriority(.required, for: .horizontal)
+        restoreButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+        let deleteButton = NSButton()
+        deleteButton.isBordered = false
+        deleteButton.image = NSImage(systemSymbolName: "trash", accessibilityDescription: L10n.tr(.deleteForever))
+        deleteButton.contentTintColor = .systemRed
+        deleteButton.toolTip = L10n.tr(.deleteForever)
+        deleteButton.target = self
+        deleteButton.action = #selector(triggerDelete)
+        deleteButton.setContentHuggingPriority(.required, for: .horizontal)
+        deleteButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        deleteButton.widthAnchor.constraint(equalToConstant: 20).isActive = true
+
+        addArrangedSubview(info)
+        addArrangedSubview(restoreButton)
+        addArrangedSubview(deleteButton)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) não implementado") }
+
+    @objc func triggerRestore() {
+        onRestore?(entry)
+    }
+
+    @objc func triggerDelete() {
+        onDeleteForever?(entry)
+    }
+}
+
 class AppDelegate: NSObject, NSApplicationDelegate {
     var statusItem: NSStatusItem!
     let popover = NSPopover()
-    var entries = Store.load()
+    var vault = Store.load()
     var rows = [CodeRow]()
     var timer: Timer?
+    var showingRemoved = false
+    let shortcutWindowController = ShortcutWindowController()
 
     // Desenha o ícone vetorial do cadeado Apple para a barra de menus (Template Image)
     private func makeStatusBarIcon() -> NSImage {
@@ -661,9 +1687,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return true
         }
 
-        // Template image faz o macOS adaptar a cor automaticamente entre Dark Mode e Light Mode
         image.isTemplate = true
-        image.accessibilityDescription = "MacAuthenticator"
+        image.accessibilityDescription = "macAuthenticator"
         return image
     }
 
@@ -674,52 +1699,196 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             button.image = makeStatusBarIcon()
             button.target = self
             button.action = #selector(handleStatusBarClick)
-            // Habilita o disparo da action tanto no clique esquerdo quanto no direito
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        }
+
+        // Conecta o atalho global para alternar a abertura do popover
+        GlobalHotKeyManager.shared.onTrigger = { [weak self] in
+            self?.togglePopover()
         }
 
         popover.behavior = .transient
         rebuildContent()
 
         timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
-            guard let self = self, self.popover.isShown else { return }
+            guard let self = self, self.popover.isShown, !self.showingRemoved else { return }
             self.rows.forEach { $0.refresh() }
         }
         RunLoop.main.add(timer!, forMode: .common)
     }
 
     func rebuildContent() {
-        rows = entries.map { CodeRow(entry: $0) }
-
-        var views: [NSView] = rows
-        if rows.isEmpty {
-            let empty = NSTextField(labelWithString: "Nenhuma conta cadastrada")
-            empty.textColor = .secondaryLabelColor
-            views.append(empty)
+        if showingRemoved {
+            rebuildRemovedContent()
+            return
         }
 
-        let importButton = NSButton(title: "Importar QR code…", target: self, action: #selector(importQR))
-        importButton.bezelStyle = .rounded
-        views.append(importButton)
+        let container = NSView()
+        container.translatesAutoresizingMaskIntoConstraints = false
 
-        let stack = NSStackView(views: views)
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 14
-        stack.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
-        stack.layoutSubtreeIfNeeded()
+        if vault.active.isEmpty {
+            rows = []
+
+            let title = NSTextField(labelWithString: L10n.tr(.noAccountsTitle))
+            title.font = .systemFont(ofSize: 13, weight: .medium)
+            title.textColor = .labelColor
+
+            let subtitle = NSTextField(labelWithString: L10n.tr(.noAccountsSubtitle))
+            subtitle.font = .systemFont(ofSize: 11)
+            subtitle.textColor = .secondaryLabelColor
+
+            let emptyStack = NSStackView(views: [title, subtitle])
+            emptyStack.translatesAutoresizingMaskIntoConstraints = false
+            emptyStack.orientation = .vertical
+            emptyStack.alignment = .centerX
+            emptyStack.spacing = 4
+
+            container.addSubview(emptyStack)
+            NSLayoutConstraint.activate([
+                emptyStack.topAnchor.constraint(equalTo: container.topAnchor, constant: 20),
+                emptyStack.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 20),
+                emptyStack.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -20),
+                emptyStack.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -20)
+            ])
+        } else {
+            let listView = CodeListView(entries: vault.active)
+            listView.onReorder = { [weak self] reorderedEntries in
+                guard let self = self else { return }
+                self.vault.active = reorderedEntries
+                self.rows = listView.rows
+                Store.save(self.vault)
+            }
+            listView.onRemoveEntry = { [weak self] entryToRemove in
+                self?.archiveEntry(entryToRemove)
+            }
+            rows = listView.rows
+
+            container.addSubview(listView)
+            NSLayoutConstraint.activate([
+                listView.topAnchor.constraint(equalTo: container.topAnchor, constant: 16),
+                listView.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 16),
+                listView.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -16),
+                listView.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -16)
+            ])
+        }
+
+        container.layoutSubtreeIfNeeded()
 
         let controller = NSViewController()
-        controller.view = stack
+        controller.view = container
         popover.contentViewController = controller
-        popover.contentSize = stack.fittingSize
+        popover.contentSize = container.fittingSize
+    }
+
+    private func rebuildRemovedContent() {
+        rows = []
+        let container = NSView()
+        container.translatesAutoresizingMaskIntoConstraints = false
+
+        let backButton = NSButton(title: L10n.tr(.back), target: self, action: #selector(backToMainList))
+        backButton.bezelStyle = .rounded
+        backButton.controlSize = .small
+
+        let headerTitle = NSTextField(labelWithString: L10n.tr(.removedHeader))
+        headerTitle.font = .systemFont(ofSize: 13, weight: .semibold)
+        headerTitle.textColor = .labelColor
+
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+
+        let header = NSStackView(views: [backButton, headerTitle, spacer])
+        header.orientation = .horizontal
+        header.alignment = .centerY
+        header.spacing = 8
+        header.widthAnchor.constraint(equalToConstant: CodeRow.rowWidth).isActive = true
+
+        var stackViews: [NSView] = [header]
+
+        if vault.removed.isEmpty {
+            let empty = NSTextField(labelWithString: L10n.tr(.noRemovedAccounts))
+            empty.font = .systemFont(ofSize: 12)
+            empty.textColor = .secondaryLabelColor
+            empty.alignment = .center
+            empty.widthAnchor.constraint(equalToConstant: CodeRow.rowWidth).isActive = true
+            stackViews.append(empty)
+        } else {
+            for entry in vault.removed {
+                let row = RemovedRow(entry: entry)
+                row.onRestore = { [weak self] item in
+                    self?.restoreEntry(item)
+                }
+                row.onDeleteForever = { [weak self] item in
+                    self?.deleteEntryForever(item)
+                }
+                stackViews.append(row)
+            }
+        }
+
+        let mainStack = NSStackView(views: stackViews)
+        mainStack.translatesAutoresizingMaskIntoConstraints = false
+        mainStack.orientation = .vertical
+        mainStack.alignment = .leading
+        mainStack.spacing = 10
+
+        container.addSubview(mainStack)
+        NSLayoutConstraint.activate([
+            mainStack.topAnchor.constraint(equalTo: container.topAnchor, constant: 16),
+            mainStack.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 16),
+            mainStack.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -16),
+            mainStack.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -16)
+        ])
+        container.layoutSubtreeIfNeeded()
+
+        let controller = NSViewController()
+        controller.view = container
+        popover.contentViewController = controller
+        popover.contentSize = container.fittingSize
+    }
+
+    private func archiveEntry(_ entry: OTPEntry) {
+        guard let index = vault.active.firstIndex(where: { $0.id == entry.id }) else { return }
+        let removedItem = vault.active.remove(at: index)
+        vault.removed.insert(removedItem, at: 0)
+        Store.save(vault)
+        rebuildContent()
+    }
+
+    private func restoreEntry(_ entry: OTPEntry) {
+        guard let index = vault.removed.firstIndex(where: { $0.id == entry.id }) else { return }
+        let restoredItem = vault.removed.remove(at: index)
+        vault.active.append(restoredItem)
+        Store.save(vault)
+        rebuildContent()
+    }
+
+    private func deleteEntryForever(_ entry: OTPEntry) {
+        vault.removed.removeAll { $0.id == entry.id }
+        Store.save(vault)
+        rebuildContent()
+    }
+
+    @objc func backToMainList() {
+        showingRemoved = false
+        rebuildContent()
+    }
+
+    @objc func showRemovedList() {
+        showingRemoved = true
+        rebuildContent()
+        showPopover()
+    }
+
+    @objc func configureShortcut() {
+        popover.performClose(nil)
+        shortcutWindowController.show {}
     }
 
     func showPopover() {
         guard let button = statusItem.button else { return }
-        rows.forEach { $0.refresh() }
+        if !showingRemoved {
+            rows.forEach { $0.refresh() }
+        }
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        // Impede que ferramentas de gravação ou compartilhamento de tela capturem os códigos
         popover.contentViewController?.view.window?.sharingType = .none
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -728,6 +1897,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if popover.isShown {
             popover.performClose(nil)
         } else {
+            if showingRemoved {
+                showingRemoved = false
+                rebuildContent()
+            }
             showPopover()
         }
     }
@@ -738,7 +1911,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        // Clique direito ou Ctrl + clique abre o menu contextual
         if event.type == .rightMouseUp || event.modifierFlags.contains(.control) {
             popover.performClose(nil)
             showContextMenu()
@@ -747,24 +1919,63 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func isAutoStartEnabled() -> Bool {
+        if #available(macOS 13.0, *) {
+            return SMAppService.mainApp.status == .enabled
+        }
+        return false
+    }
+
     private func showContextMenu() {
         let menu = NSMenu()
 
-        let importItem = NSMenuItem(title: "Importar QR code…", action: #selector(importQR), keyEquivalent: "")
+        let importItem = NSMenuItem(title: L10n.tr(.importQRMenu), action: #selector(importQR), keyEquivalent: "")
         importItem.target = self
         menu.addItem(importItem)
 
+        let removedItem = NSMenuItem(
+            title: L10n.removedMenuTitle(count: vault.removed.count),
+            action: #selector(showRemovedList),
+            keyEquivalent: ""
+        )
+        removedItem.target = self
+        menu.addItem(removedItem)
+
+        let shortcutDisplay = GlobalHotKeyManager.shared.currentShortcut?.displayString
+        let shortcutItem = NSMenuItem(
+            title: L10n.shortcutMenuTitle(shortcutDisplay),
+            action: #selector(configureShortcut),
+            keyEquivalent: ""
+        )
+        shortcutItem.target = self
+        menu.addItem(shortcutItem)
+
+        let autoStartItem = NSMenuItem(title: L10n.tr(.autoStart), action: #selector(openAutoStartSettings), keyEquivalent: "")
+        autoStartItem.target = self
+        autoStartItem.state = isAutoStartEnabled() ? .on : .off
+        menu.addItem(autoStartItem)
+
         menu.addItem(.separator())
 
-        let quitItem = NSMenuItem(title: "Sair do MacAuthenticator", action: #selector(quitApp), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: L10n.tr(.quitApp), action: #selector(quitApp), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
 
-        // Atribui o menu temporariamente para ele abrir alinhado ao ícone da barra
-        // e remove em seguida para que o clique esquerdo volte a abrir o popover
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
         statusItem.menu = nil
+    }
+
+    @objc func openAutoStartSettings() {
+        if #available(macOS 13.0, *) {
+            if SMAppService.mainApp.status == .notRegistered,
+               Bundle.main.bundleURL.pathExtension == "app" {
+                try? SMAppService.mainApp.register()
+            }
+            SMAppService.openSystemSettingsLoginItems()
+        } else if let url = URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension") {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     @objc func quitApp() {
@@ -776,7 +1987,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
 
         let panel = NSOpenPanel()
-        panel.title = "Selecione a imagem do QR code"
+        panel.title = L10n.tr(.selectQRTitle)
         panel.allowedContentTypes = [.image]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
@@ -785,32 +1996,33 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         let codes = QRImport.readQRCodes(from: url)
         let parsed = codes.flatMap { QRImport.parseAll(uri: $0) }
-        let newEntries = parsed.filter { candidate in
-            !entries.contains { $0.secret == candidate.secret }
-        }
+        let existingSecrets = Set((vault.active + vault.removed).map { $0.secret })
+        let newEntries = parsed.filter { !existingSecrets.contains($0.secret) }
 
         guard !newEntries.isEmpty else {
             let alert = NSAlert()
             if codes.isEmpty {
-                alert.messageText = "Nenhum QR code foi detectado na imagem."
+                alert.messageText = L10n.tr(.noQRDetected)
             } else if parsed.isEmpty {
-                alert.messageText = "O QR code não contém contas 2FA suportadas."
+                alert.messageText = L10n.tr(.unsupportedQR)
             } else {
-                alert.messageText = "Essas contas já estão cadastradas."
+                alert.messageText = L10n.tr(.alreadyRegistered)
             }
             alert.runModal()
             return
         }
 
-        let updatedEntries = entries + newEntries
-        guard Store.save(updatedEntries) else {
+        var updatedVault = vault
+        updatedVault.active.append(contentsOf: newEntries)
+        guard Store.save(updatedVault) else {
             let alert = NSAlert()
-            alert.messageText = "Não foi possível salvar as contas no Keychain do macOS."
+            alert.messageText = L10n.tr(.keychainSaveError)
             alert.runModal()
             return
         }
 
-        entries = updatedEntries
+        vault = updatedVault
+        showingRemoved = false
         rebuildContent()
         showPopover()
     }
