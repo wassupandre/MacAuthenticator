@@ -11,7 +11,7 @@ import UniformTypeIdentifiers
 // e o verificador de atualizações compara com a tag da última release no GitHub.
 
 enum AppInfo {
-    static let version = "1.0.0"
+    static let version = "1.0.1"
     static let githubRepo = "wassupandre/MacAuthenticator"
     static let releaseAssetName = "MacAuthenticator.zip"
 }
