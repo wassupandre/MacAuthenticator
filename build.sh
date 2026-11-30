@@ -4,6 +4,11 @@ cd "$(dirname "$0")"
 
 APP="MacAuthenticator.app"
 
+# Versão definida em AppInfo.version no MacAuthenticator.swift
+VERSION=$(sed -n 's/^ *static let version = "\(.*\)".*/\1/p' MacAuthenticator.swift | head -1)
+[ -n "$VERSION" ] || { echo "Erro: AppInfo.version não encontrado no MacAuthenticator.swift"; exit 1; }
+echo "Versão: $VERSION"
+
 rm -rf "$APP" MacAuthenticator.zip build
 mkdir -p build "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
@@ -16,7 +21,17 @@ swiftc MacAuthenticator.swift -O -target x86_64-apple-macos11.0 -o build/MacAuth
 echo "Gerando binário universal..."
 lipo -create build/MacAuthenticator-arm64 build/MacAuthenticator-x86_64 -output "$APP/Contents/MacOS/MacAuthenticator"
 
-cat > "$APP/Contents/Info.plist" << 'PLIST'
+echo "Gerando ícone do app (AppIcon.icns)..."
+swift make_icon.swift build/AppIcon.png
+ICONSET="build/AppIcon.iconset"
+mkdir -p "$ICONSET"
+for s in 16 32 128 256 512; do
+    sips -z $s $s build/AppIcon.png --out "$ICONSET/icon_${s}x${s}.png" > /dev/null
+    sips -z $((s*2)) $((s*2)) build/AppIcon.png --out "$ICONSET/icon_${s}x${s}@2x.png" > /dev/null
+done
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+
+cat > "$APP/Contents/Info.plist" << PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -29,12 +44,14 @@ cat > "$APP/Contents/Info.plist" << 'PLIST'
     <string>com.MacAuthenticator.app</string>
     <key>CFBundleExecutable</key>
     <string>MacAuthenticator</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>$VERSION</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0</string>
+    <string>$VERSION</string>
     <key>LSMinimumSystemVersion</key>
     <string>11.0</string>
     <key>LSUIElement</key>

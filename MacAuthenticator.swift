@@ -6,6 +6,16 @@ import Security
 import ServiceManagement
 import UniformTypeIdentifiers
 
+// MARK: - Versão do App
+// Atualizada automaticamente pelo deploy.sh. O build.sh copia este valor para o Info.plist
+// e o verificador de atualizações compara com a tag da última release no GitHub.
+
+enum AppInfo {
+    static let version = "1.0.0"
+    static let githubRepo = "wassupandre/MacAuthenticator"
+    static let releaseAssetName = "MacAuthenticator.zip"
+}
+
 // MARK: - Localização (Multi-idiomas)
 
 enum L10n {
@@ -58,11 +68,17 @@ enum L10n {
         case ok
         case autoStart
         case quitApp
+        case checkForUpdates
+        case checkingForUpdates
+        case upToDate
+        case updateFailed
+        case updateNotWritable
         case selectQRTitle
         case noQRDetected
         case unsupportedQR
         case alreadyRegistered
         case keychainSaveError
+        case missingBatches
     }
 
     static func tr(_ key: Key) -> String {
@@ -111,11 +127,17 @@ enum L10n {
             .ok: "OK",
             .autoStart: "Launch at login",
             .quitApp: "Quit macAuthenticator",
-            .selectQRTitle: "Select the QR code image",
+            .checkForUpdates: "Check for updates…",
+            .checkingForUpdates: "Checking for updates…",
+            .upToDate: "You're up to date! macAuthenticator %@ is the latest version.",
+            .updateFailed: "Could not update macAuthenticator.",
+            .updateNotWritable: "Move macAuthenticator.app to a folder you can write to (such as Applications) and try again.",
+            .selectQRTitle: "Select the QR code images (you can choose several)",
             .noQRDetected: "No QR code was detected in the image.",
             .unsupportedQR: "The QR code does not contain supported 2FA accounts.",
             .alreadyRegistered: "These accounts are already registered (also check Removed).",
-            .keychainSaveError: "Could not save accounts to the macOS Keychain."
+            .keychainSaveError: "Could not save accounts to the macOS Keychain.",
+            .missingBatches: "This Google Authenticator export has %d QR codes, but only %d were imported. In the Authenticator, tap “Next” to show the other codes and import them too (you can select several images at once)."
         ],
         .pt: [
             .unnamed: "Sem nome",
@@ -146,11 +168,17 @@ enum L10n {
             .ok: "OK",
             .autoStart: "Início automático",
             .quitApp: "Sair do macAuthenticator",
-            .selectQRTitle: "Selecione a imagem do QR code",
+            .checkForUpdates: "Verificar atualizações…",
+            .checkingForUpdates: "Verificando atualizações…",
+            .upToDate: "Você já está na versão mais recente (macAuthenticator %@).",
+            .updateFailed: "Não foi possível atualizar o macAuthenticator.",
+            .updateNotWritable: "Mova o macAuthenticator.app para uma pasta com permissão de escrita (como Aplicativos) e tente novamente.",
+            .selectQRTitle: "Selecione as imagens dos QR codes (é possível escolher várias)",
             .noQRDetected: "Nenhum QR code foi detectado na imagem.",
             .unsupportedQR: "O QR code não contém contas 2FA suportadas.",
             .alreadyRegistered: "Essas contas já estão cadastradas (verifique também em Removidos).",
-            .keychainSaveError: "Não foi possível salvar as contas no Keychain do macOS."
+            .keychainSaveError: "Não foi possível salvar as contas no Keychain do macOS.",
+            .missingBatches: "Esta exportação do Google Authenticator tem %d QR codes, mas só %d foram importados. No Authenticator, toque em “Próximo” para ver os outros códigos e importe-os também (é possível selecionar várias imagens de uma vez)."
         ],
         .es: [
             .unnamed: "Sin nombre",
@@ -181,11 +209,17 @@ enum L10n {
             .ok: "OK",
             .autoStart: "Inicio automático",
             .quitApp: "Salir de macAuthenticator",
-            .selectQRTitle: "Selecciona la imagen del código QR",
+            .checkForUpdates: "Buscar actualizaciones…",
+            .checkingForUpdates: "Buscando actualizaciones…",
+            .upToDate: "Ya tienes la versión más reciente (macAuthenticator %@).",
+            .updateFailed: "No se pudo actualizar macAuthenticator.",
+            .updateNotWritable: "Mueve macAuthenticator.app a una carpeta con permiso de escritura (como Aplicaciones) e inténtalo de nuevo.",
+            .selectQRTitle: "Selecciona las imágenes de los códigos QR (puedes elegir varias)",
             .noQRDetected: "No se detectó ningún código QR en la imagen.",
             .unsupportedQR: "El código QR no contiene cuentas 2FA compatibles.",
             .alreadyRegistered: "Estas cuentas ya están registradas (revisa también en Eliminados).",
-            .keychainSaveError: "No se pudieron guardar las cuentas en el Llavero de macOS."
+            .keychainSaveError: "No se pudieron guardar las cuentas en el Llavero de macOS.",
+            .missingBatches: "Esta exportación de Google Authenticator tiene %d códigos QR, pero solo se importaron %d. En Authenticator, toca “Siguiente” para ver los demás e impórtalos también (puedes seleccionar varias imágenes a la vez)."
         ],
         .fr: [
             .unnamed: "Sans nom",
@@ -216,11 +250,17 @@ enum L10n {
             .ok: "OK",
             .autoStart: "Lancement automatique",
             .quitApp: "Quitter macAuthenticator",
-            .selectQRTitle: "Sélectionnez l’image du code QR",
+            .checkForUpdates: "Rechercher des mises à jour…",
+            .checkingForUpdates: "Recherche de mises à jour…",
+            .upToDate: "Vous utilisez déjà la dernière version (macAuthenticator %@).",
+            .updateFailed: "Impossible de mettre à jour macAuthenticator.",
+            .updateNotWritable: "Déplacez macAuthenticator.app dans un dossier accessible en écriture (comme Applications) et réessayez.",
+            .selectQRTitle: "Sélectionnez les images des codes QR (plusieurs possibles)",
             .noQRDetected: "Aucun code QR n’a été détecté dans l’image.",
             .unsupportedQR: "Le code QR ne contient pas de comptes 2FA pris en charge.",
             .alreadyRegistered: "Ces comptes sont déjà enregistrés (vérifiez aussi Supprimés).",
-            .keychainSaveError: "Impossible d’enregistrer les comptes dans le Trousseau macOS."
+            .keychainSaveError: "Impossible d’enregistrer les comptes dans le Trousseau macOS.",
+            .missingBatches: "Cette exportation de Google Authenticator contient %d codes QR, mais seuls %d ont été importés. Dans Authenticator, touchez « Suivant » pour afficher les autres et importez-les aussi (vous pouvez sélectionner plusieurs images à la fois)."
         ],
         .de: [
             .unnamed: "Unbenannt",
@@ -251,11 +291,17 @@ enum L10n {
             .ok: "OK",
             .autoStart: "Autostart",
             .quitApp: "macAuthenticator beenden",
-            .selectQRTitle: "QR-Code-Bild auswählen",
+            .checkForUpdates: "Nach Updates suchen…",
+            .checkingForUpdates: "Suche nach Updates…",
+            .upToDate: "Sie verwenden bereits die neueste Version (macAuthenticator %@).",
+            .updateFailed: "macAuthenticator konnte nicht aktualisiert werden.",
+            .updateNotWritable: "Verschieben Sie macAuthenticator.app in einen beschreibbaren Ordner (z. B. Programme) und versuchen Sie es erneut.",
+            .selectQRTitle: "QR-Code-Bilder auswählen (mehrere möglich)",
             .noQRDetected: "Im Bild wurde kein QR-Code erkannt.",
             .unsupportedQR: "Der QR-Code enthält keine unterstützten 2FA-Konten.",
             .alreadyRegistered: "Diese Konten sind bereits registriert (prüfen Sie auch Entfernt).",
-            .keychainSaveError: "Konten konnten nicht im macOS-Schlüsselbund gespeichert werden."
+            .keychainSaveError: "Konten konnten nicht im macOS-Schlüsselbund gespeichert werden.",
+            .missingBatches: "Dieser Google-Authenticator-Export besteht aus %d QR-Codes, importiert wurden aber nur %d. Tippen Sie im Authenticator auf „Weiter“, um die anderen anzuzeigen, und importieren Sie sie ebenfalls (mehrere Bilder gleichzeitig möglich)."
         ],
         .it: [
             .unnamed: "Senza nome",
@@ -286,11 +332,17 @@ enum L10n {
             .ok: "OK",
             .autoStart: "Avvio automatico",
             .quitApp: "Esci da macAuthenticator",
-            .selectQRTitle: "Seleziona l'immagine del codice QR",
+            .checkForUpdates: "Verifica aggiornamenti…",
+            .checkingForUpdates: "Verifica aggiornamenti in corso…",
+            .upToDate: "Stai già usando la versione più recente (macAuthenticator %@).",
+            .updateFailed: "Impossibile aggiornare macAuthenticator.",
+            .updateNotWritable: "Sposta macAuthenticator.app in una cartella con permessi di scrittura (come Applicazioni) e riprova.",
+            .selectQRTitle: "Seleziona le immagini dei codici QR (anche più di una)",
             .noQRDetected: "Nessun codice QR rilevato nell'immagine.",
             .unsupportedQR: "Il codice QR non contiene account 2FA supportati.",
             .alreadyRegistered: "Questi account sono già registrati (controlla anche Rimossi).",
-            .keychainSaveError: "Impossibile salvare gli account nel Portachiavi di macOS."
+            .keychainSaveError: "Impossibile salvare gli account nel Portachiavi di macOS.",
+            .missingBatches: "Questa esportazione di Google Authenticator ha %d codici QR, ma ne sono stati importati solo %d. In Authenticator tocca “Avanti” per vedere gli altri e importa anche quelli (puoi selezionare più immagini insieme)."
         ],
         .ja: [
             .unnamed: "名称未設定",
@@ -321,11 +373,17 @@ enum L10n {
             .ok: "OK",
             .autoStart: "ログイン時に開く",
             .quitApp: "macAuthenticator を終了",
-            .selectQRTitle: "QRコード画像を選択",
+            .checkForUpdates: "アップデートを確認…",
+            .checkingForUpdates: "アップデートを確認中…",
+            .upToDate: "最新バージョンを使用しています（macAuthenticator %@）。",
+            .updateFailed: "macAuthenticator をアップデートできませんでした。",
+            .updateNotWritable: "macAuthenticator.app を書き込み可能なフォルダ（アプリケーションなど）に移動して、もう一度お試しください。",
+            .selectQRTitle: "QRコード画像を選択（複数選択可）",
             .noQRDetected: "画像からQRコードが検出されませんでした。",
             .unsupportedQR: "対応している2FAアカウントが含まれていません。",
             .alreadyRegistered: "これらのアカウントは既に登録されています（削除済みも確認してください）。",
-            .keychainSaveError: "macOS キーチェーンにアカウントを保存できませんでした。"
+            .keychainSaveError: "macOS キーチェーンにアカウントを保存できませんでした。",
+            .missingBatches: "この Google Authenticator のエクスポートには %d 個の QR コードがありますが、インポートされたのは %d 個だけです。Authenticator で「次へ」をタップして残りのコードも表示し、インポートしてください（複数の画像をまとめて選択できます）。"
         ],
         .zh: [
             .unnamed: "未命名",
@@ -356,11 +414,17 @@ enum L10n {
             .ok: "OK",
             .autoStart: "开机自动启动",
             .quitApp: "退出 macAuthenticator",
-            .selectQRTitle: "选择二维码图片",
+            .checkForUpdates: "检查更新…",
+            .checkingForUpdates: "正在检查更新…",
+            .upToDate: "已是最新版本（macAuthenticator %@）。",
+            .updateFailed: "无法更新 macAuthenticator。",
+            .updateNotWritable: "请将 macAuthenticator.app 移动到可写入的文件夹（例如“应用程序”）后重试。",
+            .selectQRTitle: "选择二维码图片（可多选）",
             .noQRDetected: "未在图片中检测到二维码。",
             .unsupportedQR: "该二维码不包含受支持的 2FA 账户。",
             .alreadyRegistered: "这些账户已注册（请同时检查“已移除”列表）。",
-            .keychainSaveError: "无法将账户保存到 macOS 钥匙串。"
+            .keychainSaveError: "无法将账户保存到 macOS 钥匙串。",
+            .missingBatches: "此 Google 身份验证器导出包含 %d 个二维码，但只导入了 %d 个。请在身份验证器中点按“下一个”显示其余二维码并一并导入（可一次选择多张图片）。"
         ]
     ]
 }
@@ -1004,9 +1068,9 @@ enum QRImport {
         }
     }
 
-    private static func parseMigration(uri: String) -> [OTPEntry] {
+    private static func migrationPayload(uri: String) -> [UInt8]? {
         guard let components = URLComponents(string: uri),
-              var base64 = components.queryItems?.first(where: { $0.name == "data" })?.value else { return [] }
+              var base64 = components.queryItems?.first(where: { $0.name == "data" })?.value else { return nil }
 
         base64 = base64
             .replacingOccurrences(of: " ", with: "+")
@@ -1014,9 +1078,37 @@ enum QRImport {
             .replacingOccurrences(of: "_", with: "/")
         while base64.count % 4 != 0 { base64 += "=" }
 
-        guard let data = Data(base64Encoded: base64) else { return [] }
+        guard let data = Data(base64Encoded: base64) else { return nil }
+        return [UInt8](data)
+    }
 
-        var reader = ProtoReader([UInt8](data))
+    // Exportações do Google Authenticator com mais de 10 contas são divididas em vários
+    // QR codes ("1 de N"). Retorna (índice, total) do lote presente neste QR.
+    static func migrationBatch(uri: String) -> (index: Int, size: Int)? {
+        let text = uri.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.lowercased().hasPrefix("otpauth-migration://"),
+              let payload = migrationPayload(uri: text) else { return nil }
+
+        var reader = ProtoReader(payload)
+        var size = 1, index = 0
+        while !reader.atEnd {
+            guard let tag = reader.readVarint() else { break }
+            let field = tag >> 3
+            let wire = tag & 7
+            if wire == 0 && (field == 3 || field == 4) {
+                guard let value = reader.readVarint() else { break }
+                if field == 3 { size = Int(value) } else { index = Int(value) }
+            } else if !reader.skip(wireType: wire) {
+                break
+            }
+        }
+        return (index, max(1, size))
+    }
+
+    private static func parseMigration(uri: String) -> [OTPEntry] {
+        guard let payload = migrationPayload(uri: uri) else { return [] }
+
+        var reader = ProtoReader(payload)
         var result = [OTPEntry]()
 
         while !reader.atEnd {
@@ -1082,7 +1174,7 @@ enum QRImport {
         case 0, 1: algorithm = .sha1
         case 2: algorithm = .sha256
         case 3: algorithm = .sha512
-        default: return nil
+        default: algorithm = .sha1 // ex.: MD5 (não suportado pelo CryptoKit) não descarta a conta
         }
 
         let type: OTPType = (typeCode == 1) ? .hotp : .totp
@@ -1220,6 +1312,148 @@ enum Store {
             return SecItemAdd(addQuery as CFDictionary, nil) == errSecSuccess
         }
         return status == errSecSuccess
+    }
+}
+
+// MARK: - Atualização Automática (GitHub Releases)
+
+enum UpdateError: Error {
+    case invalidResponse
+    case missingAsset
+    case invalidPackage
+    case notInstalledAsApp
+    case notWritable
+}
+
+enum Updater {
+    struct Release {
+        let version: String
+        let zipURL: URL
+    }
+
+    // Compara versões semânticas ("v1.2.10" > "1.2.9")
+    static func isVersion(_ remote: String, newerThan local: String) -> Bool {
+        func parts(_ v: String) -> [Int] {
+            v.trimmingCharacters(in: CharacterSet(charactersIn: "vV "))
+                .split(separator: ".")
+                .map { Int($0.prefix(while: { $0.isNumber })) ?? 0 }
+        }
+        let a = parts(remote), b = parts(local)
+        for i in 0..<max(a.count, b.count) {
+            let x = i < a.count ? a[i] : 0
+            let y = i < b.count ? b[i] : 0
+            if x != y { return x > y }
+        }
+        return false
+    }
+
+    // Consulta a última release publicada. Retorna nil quando ainda não existe nenhuma.
+    static func fetchLatestRelease(completion: @escaping (Result<Release?, Error>) -> Void) {
+        let url = URL(string: "https://api.github.com/repos/\(AppInfo.githubRepo)/releases/latest")!
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        request.setValue("macAuthenticator/\(AppInfo.version)", forHTTPHeaderField: "User-Agent")
+
+        URLSession.shared.dataTask(with: request) { data, response, error in
+            if let error = error { return completion(.failure(error)) }
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if status == 404 { return completion(.success(nil)) }
+
+            guard status == 200, let data = data,
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let tag = json["tag_name"] as? String else {
+                return completion(.failure(UpdateError.invalidResponse))
+            }
+
+            let assets = (json["assets"] as? [[String: Any]]) ?? []
+            let asset = assets.first { ($0["name"] as? String) == AppInfo.releaseAssetName }
+                ?? assets.first { ($0["name"] as? String)?.lowercased().hasSuffix(".zip") == true }
+
+            guard let link = asset?["browser_download_url"] as? String, let zipURL = URL(string: link) else {
+                return completion(.failure(UpdateError.missingAsset))
+            }
+            completion(.success(Release(version: tag, zipURL: zipURL)))
+        }.resume()
+    }
+
+    // Baixa o .zip, valida o .app e o instala no lugar do atual, reiniciando o app.
+    static func install(_ release: Release, completion: @escaping (Error) -> Void) {
+        let currentApp = Bundle.main.bundleURL
+        guard currentApp.pathExtension == "app" else { return completion(UpdateError.notInstalledAsApp) }
+        guard FileManager.default.isWritableFile(atPath: currentApp.deletingLastPathComponent().path) else {
+            return completion(UpdateError.notWritable)
+        }
+
+        URLSession.shared.downloadTask(with: release.zipURL) { tempURL, response, error in
+            do {
+                if let error = error { throw error }
+                guard let tempURL = tempURL, (response as? HTTPURLResponse)?.statusCode == 200 else {
+                    throw UpdateError.invalidResponse
+                }
+
+                let fm = FileManager.default
+                let workDir = fm.temporaryDirectory.appendingPathComponent("macAuthenticator-update-\(UUID().uuidString)")
+                try fm.createDirectory(at: workDir, withIntermediateDirectories: true)
+                let zipPath = workDir.appendingPathComponent("update.zip")
+                try fm.moveItem(at: tempURL, to: zipPath)
+
+                // Descompacta com o ditto nativo (preserva assinatura e atributos do bundle)
+                let extractDir = workDir.appendingPathComponent("extracted")
+                guard run("/usr/bin/ditto", ["-x", "-k", zipPath.path, extractDir.path]) else {
+                    throw UpdateError.invalidPackage
+                }
+
+                // Valida que o pacote é mesmo o macAuthenticator e que a assinatura está íntegra
+                guard let newApp = try fm.contentsOfDirectory(at: extractDir, includingPropertiesForKeys: nil)
+                        .first(where: { $0.pathExtension == "app" }),
+                      let newBundle = Bundle(url: newApp),
+                      newBundle.bundleIdentifier == Bundle.main.bundleIdentifier,
+                      newBundle.executableURL.map({ fm.isExecutableFile(atPath: $0.path) }) == true,
+                      run("/usr/bin/codesign", ["--verify", "--deep", newApp.path]) else {
+                    throw UpdateError.invalidPackage
+                }
+
+                // Script auxiliar: espera o app fechar, troca o bundle (com rollback) e reabre a nova versão
+                let script = """
+                while kill -0 "$1" 2>/dev/null; do sleep 0.2; done
+                rm -rf "$3.old"
+                if mv "$3" "$3.old" && mv "$2" "$3"; then
+                    rm -rf "$3.old"
+                    xattr -dr com.apple.quarantine "$3" 2>/dev/null
+                else
+                    rm -rf "$3"; mv "$3.old" "$3"
+                fi
+                open "$3"
+                rm -rf "$4"
+                """
+                let helper = Process()
+                helper.executableURL = URL(fileURLWithPath: "/bin/sh")
+                helper.arguments = ["-c", script, "updater",
+                                    String(ProcessInfo.processInfo.processIdentifier),
+                                    newApp.path, currentApp.path, workDir.path]
+                try helper.run()
+
+                DispatchQueue.main.async { NSApp.terminate(nil) }
+            } catch {
+                completion(error)
+            }
+        }.resume()
+    }
+
+    @discardableResult
+    private static func run(_ tool: String, _ args: [String]) -> Bool {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: tool)
+        process.arguments = args
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        do {
+            try process.run()
+            process.waitUntilExit()
+            return process.terminationStatus == 0
+        } catch {
+            return false
+        }
     }
 }
 
@@ -1494,6 +1728,7 @@ final class CodeListView: NSView {
         }
 
         guard let activeRow = draggedRow else { return }
+        autoscroll(with: event)
 
         let maxTop = yPosition(for: rows.count - 1)
         let clampedTop = max(0, min(maxTop, initialRowTop + deltaY))
@@ -1624,6 +1859,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var timer: Timer?
     var showingRemoved = false
     let shortcutWindowController = ShortcutWindowController()
+    var isCheckingForUpdates = false
 
     // Desenha o ícone vetorial do cadeado Apple para a barra de menus (Template Image)
     private func makeStatusBarIcon() -> NSImage {
@@ -1763,12 +1999,37 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
             rows = listView.rows
 
-            container.addSubview(listView)
+            // Com muitas contas a lista passa a rolar, limitada a ~75% da altura útil da tela
+            let screenHeight = statusItem.button?.window?.screen?.visibleFrame.height
+                ?? NSScreen.main?.visibleFrame.height ?? 800
+            let maxListHeight = max(200, screenHeight * 0.75 - 32)
+            let listContent: NSView
+
+            if listView.fittingSize.height > maxListHeight {
+                let scrollView = NSScrollView()
+                scrollView.translatesAutoresizingMaskIntoConstraints = false
+                scrollView.drawsBackground = false
+                scrollView.hasVerticalScroller = true
+                scrollView.autohidesScrollers = true
+                scrollView.scrollerStyle = .overlay
+                scrollView.documentView = listView
+                NSLayoutConstraint.activate([
+                    listView.topAnchor.constraint(equalTo: scrollView.contentView.topAnchor),
+                    listView.leadingAnchor.constraint(equalTo: scrollView.contentView.leadingAnchor),
+                    scrollView.widthAnchor.constraint(equalToConstant: CodeRow.rowWidth),
+                    scrollView.heightAnchor.constraint(equalToConstant: maxListHeight)
+                ])
+                listContent = scrollView
+            } else {
+                listContent = listView
+            }
+
+            container.addSubview(listContent)
             NSLayoutConstraint.activate([
-                listView.topAnchor.constraint(equalTo: container.topAnchor, constant: 16),
-                listView.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 16),
-                listView.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -16),
-                listView.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -16)
+                listContent.topAnchor.constraint(equalTo: container.topAnchor, constant: 16),
+                listContent.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 16),
+                listContent.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -16),
+                listContent.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -16)
             ])
         }
 
@@ -1955,6 +2216,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         autoStartItem.state = isAutoStartEnabled() ? .on : .off
         menu.addItem(autoStartItem)
 
+        let updateItem = NSMenuItem(
+            title: L10n.tr(isCheckingForUpdates ? .checkingForUpdates : .checkForUpdates),
+            action: isCheckingForUpdates ? nil : #selector(checkForUpdates),
+            keyEquivalent: ""
+        )
+        updateItem.target = self
+        menu.addItem(updateItem)
+
         menu.addItem(.separator())
 
         let quitItem = NSMenuItem(title: L10n.tr(.quitApp), action: #selector(quitApp), keyEquivalent: "q")
@@ -1978,6 +2247,57 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    @objc func checkForUpdates() {
+        guard !isCheckingForUpdates else { return }
+        isCheckingForUpdates = true
+
+        Updater.fetchLatestRelease { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                switch result {
+                case .failure(let error):
+                    self.isCheckingForUpdates = false
+                    self.showUpdateError(error)
+                case .success(let release):
+                    guard let release = release,
+                          Updater.isVersion(release.version, newerThan: AppInfo.version) else {
+                        self.isCheckingForUpdates = false
+                        self.showAlert(String(format: L10n.tr(.upToDate), AppInfo.version))
+                        return
+                    }
+                    // Nova versão: baixa, substitui e reinicia sem pedir nada ao usuário
+                    Updater.install(release) { error in
+                        DispatchQueue.main.async {
+                            self.isCheckingForUpdates = false
+                            self.showUpdateError(error)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func showUpdateError(_ error: Error) {
+        let detail: String
+        switch error {
+        case UpdateError.notWritable, UpdateError.notInstalledAsApp:
+            detail = L10n.tr(.updateNotWritable)
+        case UpdateError.invalidResponse, UpdateError.missingAsset, UpdateError.invalidPackage:
+            detail = "\(error)"
+        default:
+            detail = error.localizedDescription
+        }
+        showAlert(L10n.tr(.updateFailed), detail: detail)
+    }
+
+    private func showAlert(_ message: String, detail: String? = nil) {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = message
+        if let detail = detail { alert.informativeText = detail }
+        alert.runModal()
+    }
+
     @objc func quitApp() {
         NSApp.terminate(nil)
     }
@@ -1989,15 +2309,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let panel = NSOpenPanel()
         panel.title = L10n.tr(.selectQRTitle)
         panel.allowedContentTypes = [.image]
-        panel.allowsMultipleSelection = false
+        // Várias imagens: o Google Authenticator divide exportações grandes em vários QR codes (até 10 contas cada)
+        panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
 
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
 
-        let codes = QRImport.readQRCodes(from: url)
+        let codes = panel.urls.flatMap { QRImport.readQRCodes(from: $0) }
         let parsed = codes.flatMap { QRImport.parseAll(uri: $0) }
-        let existingSecrets = Set((vault.active + vault.removed).map { $0.secret })
-        let newEntries = parsed.filter { !existingSecrets.contains($0.secret) }
+        var seenSecrets = Set((vault.active + vault.removed).map { $0.secret })
+        let newEntries = parsed.filter { seenSecrets.insert($0.secret).inserted }
 
         guard !newEntries.isEmpty else {
             let alert = NSAlert()
@@ -2025,6 +2346,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         showingRemoved = false
         rebuildContent()
         showPopover()
+
+        // Avisa se faltam QR codes de uma exportação em lotes do Google Authenticator
+        let batches = codes.compactMap { QRImport.migrationBatch(uri: $0) }
+        if let total = batches.map({ $0.size }).max(), total > 1 {
+            let imported = Set(batches.map { $0.index }).count
+            if imported < total {
+                let alert = NSAlert()
+                alert.messageText = String(format: L10n.tr(.missingBatches), total, imported)
+                alert.runModal()
+            }
+        }
     }
 }
 

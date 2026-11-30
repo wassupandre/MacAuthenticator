@@ -22,6 +22,7 @@ Todo o código-fonte vive em um único arquivo (`macAuthenticator.swift`) fácil
 * **Importação Flexível de QR Codes:**
   * Lê imagens diretamente do disco usando `CoreImage` (`CIDetector`).
   * Suporta URIs individuais (`otpauth://...`) e **exportação em lote do Google Authenticator** (`otpauth-migration://...`) por meio de um parser Protobuf implementado do zero.
+  * Permite selecionar **várias imagens de uma vez**. Quando o Google Authenticator divide a exportação em vários QR codes ("1 de N"), o app avisa se algum ficou faltando.
 * **Organização e Gerenciamento de Contas:**
   * **Reordenação por Drag and Drop:** arraste qualquer item da lista para reorganizar a ordem dos códigos de forma fluida e persistente.
   * **Arquivo de Removidos:** clique no ícone `-` à esquerda de qualquer conta para ocultá-la da tela principal sem perder a chave; acesse **Removidos** no menu de clique direito para restaurar ou excluir permanentemente.
@@ -33,16 +34,33 @@ Todo o código-fonte vive em um único arquivo (`macAuthenticator.swift`) fácil
   * Ícone vetorial customizado (*Template Image*) que se adapta automaticamente ao **Light Mode** e **Dark Mode** do macOS.
   * **Clique esquerdo:** abre o popover limpo com os códigos ativos e destaque em vermelho nos últimos 5 segundos antes da renovação.
   * **Clique no código:** copia o token para a área de transferência com feedback visual (`Copiado!`).
-  * **Clique direito (ou `Ctrl + Clique`):** abre o menu contextual com **Importar QR code…**, **Removidos**, **Configurar atalho…**, **Início automático** (integrado aos *Itens de Início* do macOS com indicador `✓`) e **Sair do macAuthenticator** (`⌘Q`).
+  * **Clique direito (ou `Ctrl + Clique`):** abre o menu contextual com **Importar QR code…**, **Removidos**, **Configurar atalho…**, **Início automático** (integrado aos *Itens de Início* do macOS com indicador `✓`), **Verificar atualizações…** e **Sair do macAuthenticator** (`⌘Q`).
 
 ---
 
 ## Arquitetura de Segurança
 
-* **100% Offline:** O aplicativo não possui permissões, sockets ou código de rede. Nenhum dado sai da máquina.
+* **Offline por padrão:** A única conexão de rede acontece quando você clica em **Verificar atualizações…**, que consulta a API pública de releases do GitHub e baixa o `.zip` da nova versão. Nenhuma chave, código ou dado pessoal sai da máquina.
 * **Armazenamento no macOS Keychain:** Todas as chaves secretas (ativas e removidas) são criptografadas e gerenciadas pelo sistema operacional via `Security.framework` (`SecItemAdd` / `SecItemUpdate`), configuradas com `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` (acessíveis apenas com o Mac desbloqueado e não sincronizáveis/exportáveis).
 * **Proteção da Área de Transferência:** Ao copiar um token, o app anexa os marcadores `org.nspasteboard.TransientType` e `org.nspasteboard.ConcealedType` para impedir que gerenciadores de histórico (como Raycast, Alfred ou Maccy) registrem o código, além de limpar o clipboard automaticamente após **30 segundos**.
 * **Bloqueio de Captura de Tela:** A janela do popover utiliza `sharingType = .none`, tornando os códigos invisíveis durante compartilhamentos de tela ou gravações.
+
+* **Atualização Automática:**
+  * **Verificar atualizações…** no menu de clique direito consulta a última release em [github.com/wassupandre/MacAuthenticator/releases](https://github.com/wassupandre/MacAuthenticator/releases). Se houver versão mais nova, o app baixa o `MacAuthenticator.zip`, valida o pacote e a assinatura, substitui o `.app` e reinicia sozinho. Caso contrário, informa que você já está na versão mais recente.
+
+---
+
+## Versionamento e Deploy
+
+A versão do app fica em `AppInfo.version` no `MacAuthenticator.swift`; o `build.sh` a copia para o `Info.plist`. Para publicar uma nova versão (requer `brew install gh && gh auth login`):
+
+```bash
+./deploy.sh              # 1.0.0 -> 1.0.1
+./deploy.sh minor        # 1.0.0 -> 1.1.0
+./deploy.sh 2.0.0 "Notas da versão"
+```
+
+O script atualiza a versão, roda o `build.sh` (gera o `.app` com ícone e o `.zip`), faz commit, cria a tag `vX.Y.Z`, envia para o GitHub e publica a release com o `MacAuthenticator.zip` anexado.
 
 ---
 
